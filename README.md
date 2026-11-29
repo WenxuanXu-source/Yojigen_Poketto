@@ -1,2 +1,2 @@
-# Yojigen_Poketto
-A startpage for useful online tools.
+# Yojigen Poketto
+A website for useful tools.

@@ -1,0 +1,116 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  Braces,
+  Calculator,
+  CalendarDays,
+  Coins,
+  FileStack,
+  Languages,
+  SquarePen,
+  TextCursorInput,
+} from 'lucide-react';
+
+export type ToolCategory = '文字' | '文檔' | '計算' | '時間';
+
+export interface ToolDefinition {
+  id: string;
+  name: string;
+  english: string;
+  description: string;
+  path: string;
+  category: ToolCategory;
+  icon: LucideIcon;
+  glyph: string;
+  keywords: string[];
+}
+
+export const tools: ToolDefinition[] = [
+  {
+    id: 'convert',
+    name: '中文繁簡轉換',
+    english: 'Chinese Converter',
+    description: '簡體、國標繁體、台灣繁體與香港繁體互轉，長文即時處理。',
+    path: '/tools/chinese-converter',
+    category: '文字',
+    icon: Languages,
+    glyph: '繁',
+    keywords: ['簡體', '繁體', '台灣', '香港', 'OpenCC'],
+  },
+  {
+    id: 'pdf',
+    name: 'PDF 合併',
+    english: 'PDF Merger',
+    description: '將多份 PDF 依自訂順序合併，檔案全程留在你的裝置。',
+    path: '/tools/pdf-merger',
+    category: '文檔',
+    icon: FileStack,
+    glyph: '冊',
+    keywords: ['pdf', '文件', '合併', 'merge'],
+  },
+  {
+    id: 'markdown',
+    name: 'Markdown 文案編輯',
+    english: 'Markdown Studio',
+    description: '雙欄即時預覽、快捷排版、自動保存，並可匯出 Markdown 或 HTML。',
+    path: '/tools/markdown-editor',
+    category: '文檔',
+    icon: SquarePen,
+    glyph: '文',
+    keywords: ['markdown', '編輯', '文案', 'html', '寫作'],
+  },
+  {
+    id: 'counter',
+    name: '字數統計',
+    english: 'Word Counter',
+    description: '統計中文字、英文詞、字元、段落與預計閱讀時間。',
+    path: '/tools/word-counter',
+    category: '文字',
+    icon: TextCursorInput,
+    glyph: '數',
+    keywords: ['字數', '詞數', '字符', '閱讀時間', '統計'],
+  },
+  {
+    id: 'currency',
+    name: '匯率換算',
+    english: 'Currency Exchange',
+    description: '常用貨幣即時換算，顯示匯率日期並保留離線參考匯率。',
+    path: '/tools/currency-converter',
+    category: '計算',
+    icon: Coins,
+    glyph: '兌',
+    keywords: ['匯率', '貨幣', '英鎊', '人民幣', '日圓', '美金'],
+  },
+  {
+    id: 'calculator',
+    name: '計算器',
+    english: 'Calculator',
+    description: '支援四則運算、百分比、括號、乘方與鍵盤輸入。',
+    path: '/tools/calculator',
+    category: '計算',
+    icon: Calculator,
+    glyph: '算',
+    keywords: ['計算', '算數', '數學', '加減乘除'],
+  },
+  {
+    id: 'calendar',
+    name: '萬年曆',
+    english: 'Perpetual Calendar',
+    description: '查閱一九〇〇至二一〇〇年的農曆、干支、生肖、節氣與宜忌。',
+    path: '/tools/calendar',
+    category: '時間',
+    icon: CalendarDays,
+    glyph: '曆',
+    keywords: ['日曆', '農曆', '黃曆', '干支', '節氣', '宜忌'],
+  },
+  {
+    id: 'ids',
+    name: '中文拼字工具',
+    english: 'Han Character Composer',
+    description: '以 IDS 表意文字描述序列查字、拆字，並預覽部件組合結構。',
+    path: '/tools/chinese-composer',
+    category: '文字',
+    icon: Braces,
+    glyph: '字',
+    keywords: ['漢字', '拼字', '拆字', '生僻字', 'IDS', '部件'],
+  },
+];
