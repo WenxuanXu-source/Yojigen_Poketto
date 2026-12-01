@@ -231,6 +231,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .editor-pane textarea { width: 100%; height: 390px; display: block; padding: 1.2rem; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font-size: 1rem; line-height: 2; }
 .editor-pane--result { background: var(--accent-soft); }
 .editor-pane textarea::placeholder { color: var(--faint); }
+.pane-highlight { height: 390px; padding: 1.2rem; overflow: auto; color: var(--text); font-size: 1rem; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pane-highlight__placeholder { color: var(--faint); }
+.pane-highlight mark { padding: 0; border-radius: 2px; background: var(--emphasis-soft); color: var(--emphasis); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--emphasis) 55%, transparent); }
+.pane-actions__group { display: inline-flex; align-items: center; gap: .5rem; }
+.button--quiet.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-2); }
 
 .drop-zone { display: flex; flex-direction: column; align-items: center; padding: 3.5rem 1.5rem; border-bottom: 1px solid var(--line); text-align: center; transition: background .2s; }
 .drop-zone.is-dragging { background: var(--accent-soft); }
@@ -448,6 +453,7 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .dual-editor { grid-template-columns: 1fr; }
   .editor-pane:first-child { border-right: 0; border-bottom: 1px solid var(--line); }
   .editor-pane textarea { height: 300px; }
+  .pane-highlight { height: 300px; }
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .detail-stats { grid-template-columns: repeat(3, 1fr); }
   .detail-stats > div { border-bottom: 1px solid var(--line); }
@@ -518,6 +524,7 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .converter-bar select { padding-left: .4rem; padding-right: .3rem; font-size: .68rem; }
   .converter-bar .swap-button { width: 32px; height: 38px; }
   .editor-pane textarea { height: 270px; }
+  .pane-highlight { height: 270px; }
   .pane-actions { flex-wrap: wrap; }
   .file-row { gap: .45rem; padding-inline: .65rem; }
   .file-row__index { display: none; }
