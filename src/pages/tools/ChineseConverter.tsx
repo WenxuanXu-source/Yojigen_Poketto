@@ -1,9 +1,10 @@
 import * as OpenCC from 'opencc-js';
-import { ArrowLeftRight, Download, Eraser, Highlighter } from 'lucide-react';
+import { ArrowLeftRight, Download, Eraser, Highlighter, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import CopyButton from '../../components/CopyButton';
 import ToolShell from '../../components/ToolShell';
 import { downloadBlob } from '../../lib/browser';
+import { extractChangedWords } from '../../lib/changedWords';
 import { countChangedCharacters, diffText, type DiffSegment } from '../../lib/textDiff';
 
 const variants = [
@@ -20,6 +21,7 @@ export default function ChineseConverter() {
   const [target, setTarget] = useState<Variant>('tw');
   const [input, setInput] = useState('');
   const [highlightChanges, setHighlightChanges] = useState(true);
+  const [showChangedWords, setShowChangedWords] = useState(false);
   const output = useMemo(() => {
     if (!input || source === target) return input;
     try {
@@ -29,14 +31,18 @@ export default function ChineseConverter() {
     }
   }, [input, source, target]);
 
-  const segments = useMemo<DiffSegment[]>(() => {
-    if (!highlightChanges) return [];
-    if (!output) return [];
-    if (!input || source === target || output === input) return [{ text: output, changed: false }];
+  const diff = useMemo(() => {
+    if (!input || !output || source === target || output === input) return null;
     return diffText(input, output);
-  }, [highlightChanges, input, output, source, target]);
+  }, [input, output, source, target]);
 
-  const changedCount = useMemo(() => countChangedCharacters(segments), [segments]);
+  const segments = useMemo<DiffSegment[] | null>(() => {
+    if (!highlightChanges || !output) return null;
+    return diff ?? [{ text: output, changed: false }];
+  }, [diff, highlightChanges, output]);
+
+  const changedCount = useMemo(() => (diff ? countChangedCharacters(diff) : 0), [diff]);
+  const changedWords = useMemo(() => (diff ? extractChangedWords(diff) : []), [diff]);
 
   const swap = () => {
     setSource(target);
@@ -61,11 +67,11 @@ export default function ChineseConverter() {
           <div className="editor-pane editor-pane--result">
             <div className="pane-heading">
               <span>轉換結果</span>
-              <small>{Array.from(output).length.toLocaleString()} 字元{highlightChanges && changedCount > 0 ? ` · ${changedCount.toLocaleString()} 字改動` : ''}</small>
+              <small>{Array.from(output).length.toLocaleString()} 字元{changedCount > 0 ? ` · ${changedCount.toLocaleString()} 字改動` : ''}</small>
             </div>
             {highlightChanges ? (
               <div className="pane-highlight" aria-label="轉換結果">
-                {segments.length === 0 ? (
+                {!segments || segments.length === 0 ? (
                   <span className="pane-highlight__placeholder">結果會在這裡即時顯示。</span>
                 ) : (
                   segments.map((segment, index) => (segment.changed ? (
@@ -79,14 +85,24 @@ export default function ChineseConverter() {
               <textarea value={output} readOnly placeholder="結果會在這裡即時顯示。" aria-label="轉換結果" />
             )}
             <div className="pane-actions">
-              <button
-                className={`button button--quiet${highlightChanges ? ' is-active' : ''}`}
-                type="button"
-                aria-pressed={highlightChanges}
-                onClick={() => setHighlightChanges((value) => !value)}
-              >
-                <Highlighter size={15} /> 標示改動
-              </button>
+              <div className="pane-actions__group">
+                <button
+                  className={`button button--quiet${highlightChanges ? ' is-active' : ''}`}
+                  type="button"
+                  aria-pressed={highlightChanges}
+                  onClick={() => setHighlightChanges((value) => !value)}
+                >
+                  <Highlighter size={15} /> 標示改動
+                </button>
+                <button
+                  className={`button button--quiet${showChangedWords ? ' is-active' : ''}`}
+                  type="button"
+                  aria-pressed={showChangedWords}
+                  onClick={() => setShowChangedWords((value) => !value)}
+                >
+                  <Tags size={15} /> 改動詞語
+                </button>
+              </div>
               <div className="pane-actions__group">
                 <CopyButton text={output} label="複製結果" />
                 <button className="button button--quiet" type="button" disabled={!output} onClick={() => downloadBlob(output, 'converted-text.txt', 'text/plain;charset=utf-8')}><Download size={15} /> 下載 TXT</button>
@@ -95,8 +111,28 @@ export default function ChineseConverter() {
           </div>
         </div>
       </section>
+      {showChangedWords && output ? (
+        <section className="changed-words" aria-label="改動詞語">
+          <div className="changed-words__heading">
+            <span>改動詞語</span>
+            <small>{changedWords.length > 0 ? `${changedWords.length} 個詞語` : '沒有改動'}</small>
+          </div>
+          <div className="changed-words__list">
+            {changedWords.length === 0 ? (
+              <p className="changed-words__empty">轉換前後沒有詞語改動。</p>
+            ) : (
+              changedWords.map((word) => (
+                <span className="changed-word" key={`${word.text}-${word.original ?? ''}`} title={word.original ? `原詞：${word.original}` : undefined}>
+                  {word.parts.map((part, index) => (part.changed ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>))}
+                  {word.count > 1 ? <sup className="changed-word__count">×{word.count}</sup> : null}
+                </span>
+              ))
+            )}
+          </div>
+        </section>
+      ) : null}
       <aside className="tool-note"><strong>關於地區字形</strong><p>本版採 OpenCC 字形標準，區分國標、台灣與香港繁體。地區習慣用語與一簡對多繁的語境校訂，將於下一輪進一步細分。</p></aside>
-      <aside className="tool-note"><strong>關於改動標示</strong><p>開啟「標示改動」後，結果中有變動的字會以強調色標記，滑鼠停留可查看原字；複製與下載仍為純文字。</p></aside>
+      <aside className="tool-note"><strong>關於改動標示</strong><p>開啟「標示改動」後，結果中有變動的字會以強調色標記，滑鼠停留可查看原字；按「改動詞語」可列出含有改動字的詞語，滑鼠停留詞語可看原詞。複製與下載仍為純文字。</p></aside>
     </ToolShell>
   );
 }

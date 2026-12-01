@@ -233,9 +233,17 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .editor-pane textarea::placeholder { color: var(--faint); }
 .pane-highlight { height: 390px; padding: 1.2rem; overflow: auto; color: var(--text); font-size: 1rem; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pane-highlight__placeholder { color: var(--faint); }
-.pane-highlight mark { padding: 0; border-radius: 2px; background: var(--emphasis-soft); color: var(--emphasis); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--emphasis) 55%, transparent); }
+.pane-highlight mark, .changed-word mark { padding: 0; border-radius: 2px; background: var(--emphasis-soft); color: var(--emphasis); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--emphasis) 55%, transparent); }
 .pane-actions__group { display: inline-flex; align-items: center; gap: .5rem; }
 .button--quiet.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-2); }
+.changed-words { margin-top: 1.2rem; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--elevated) 76%, transparent); }
+.changed-words__heading { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .65rem 1rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .72rem; letter-spacing: .08em; }
+.changed-words__heading small { color: var(--faint); font-size: .62rem; }
+.changed-words__list { display: flex; flex-wrap: wrap; gap: .5rem; max-height: 190px; overflow: auto; padding: 1rem; }
+.changed-words__empty { margin: 0; color: var(--faint); font-size: .78rem; }
+.changed-word { display: inline-flex; align-items: baseline; padding: .28rem .6rem; border: 1px solid var(--line); background: var(--bg-2); font-size: .88rem; line-height: 1.6; transition: border-color .2s; }
+.changed-word:hover { border-color: var(--accent); }
+.changed-word__count { margin-left: .2rem; color: var(--faint); font-size: .58rem; }
 
 .drop-zone { display: flex; flex-direction: column; align-items: center; padding: 3.5rem 1.5rem; border-bottom: 1px solid var(--line); text-align: center; transition: background .2s; }
 .drop-zone.is-dragging { background: var(--accent-soft); }
