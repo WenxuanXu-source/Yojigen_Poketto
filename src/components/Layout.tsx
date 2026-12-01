@@ -108,7 +108,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div><h2>連結</h2><a href="https://www.wenxuanxu.uk/">Wenxuan Xu</a><a href="https://www.wenxuanxu.uk/blog/">Blog</a><a href="https://www.wenxuanxu.uk/resources/">Online Resources</a></div>
           <div><h2>原則</h2><span>無需登入</span><span>本機處理</span><span>自由使用</span></div>
         </div>
-        <div className="container footer-bottom"><span>© 2026 Wenxuan Xu</span><span>八件小物，各得其所。</span></div>
+        <div className="container footer-bottom"><span>© 2026 Wenxuan Xu</span><span>九件小物，各得其所。</span></div>
       </footer>
       {searchOpen && <ToolSearch onClose={() => setSearchOpen(false)} />}
     </>

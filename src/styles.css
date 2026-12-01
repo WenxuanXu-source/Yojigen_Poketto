@@ -615,3 +615,76 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   body::before, body::after { display: none; }
   .tool-page.container { width: 100%; padding: 0; }
 }
+
+/* ── 先秦兩漢歷史人物索引 ── */
+.renwu-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.2rem; align-items: center; margin: 1.4rem 0 1rem; }
+.renwu-toolbar--single { grid-template-columns: minmax(0, 1fr); max-width: 460px; }
+.renwu-result-line { display: flex; justify-content: space-between; margin-bottom: .7rem; color: var(--faint); font-size: .64rem; letter-spacing: .06em; }
+.renwu-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); border-left: 1px solid var(--line-strong); }
+.renwu-card { display: flex; flex-direction: column; min-height: 148px; padding: .9rem 1rem; border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); background: color-mix(in srgb, var(--bg-2) 55%, transparent); text-decoration: none; transition: background .2s var(--ease); }
+.renwu-card:hover { background: var(--accent-soft); color: inherit; }
+.renwu-card__top { display: flex; justify-content: space-between; align-items: baseline; color: var(--faint); font-size: .6rem; letter-spacing: .08em; }
+.renwu-src { color: var(--accent-2); }
+.renwu-src--mined { color: var(--faint); }
+.renwu-card strong { margin: .45rem 0 .1rem; color: var(--strong); font-family: var(--font-kai); font-size: 1.55rem; font-weight: 400; line-height: 1.3; }
+.renwu-card__aliases { overflow: hidden; color: var(--muted); font-size: .66rem; white-space: nowrap; text-overflow: ellipsis; }
+.renwu-card__meta { display: flex; justify-content: space-between; gap: .5rem; margin-top: auto; padding-top: .6rem; color: var(--faint); font-size: .62rem; }
+.renwu-more { display: flex; justify-content: center; margin: 1.4rem 0 .4rem; }
+.renwu-docs { margin-top: 3rem; padding-top: 2.2rem; border-top: 1px solid var(--line); }
+.renwu-docs .section-heading h2 { font-size: 1.5rem; }
+.renwu-doc-group { margin-top: 1.4rem; }
+.renwu-doc-group h3 { display: flex; align-items: baseline; gap: .6rem; margin: 0 0 .5rem; color: var(--strong); font-size: .92rem; font-weight: 500; }
+.renwu-doc-group h3 span { color: var(--faint); font-size: .6rem; letter-spacing: .1em; }
+.renwu-doc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.renwu-doc { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .9rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2) 40%, transparent); text-decoration: none; }
+.renwu-doc:hover { background: var(--accent-soft); color: inherit; }
+.renwu-doc strong { color: var(--text); font-size: .82rem; font-weight: 500; }
+.renwu-doc small { color: var(--faint); font-size: .6rem; }
+.renwu-notice { margin-top: 2.2rem; padding: .8rem 1rem; border: 1px solid var(--line); color: var(--faint); font-size: .7rem; line-height: 1.9; }
+.renwu-notice summary { cursor: pointer; color: var(--muted); letter-spacing: .06em; }
+.renwu-notice p { margin: .7rem 0 0; }
+
+.renwu-back { display: inline-block; margin-bottom: 1rem; color: var(--faint); font-size: .7rem; text-decoration: none; }
+.renwu-back:hover { color: var(--accent-2); }
+.renwu-person-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.2rem; margin-bottom: 1.6rem; padding: 1.2rem 1.4rem; border: 1px solid var(--line-strong); background: var(--elevated); }
+.renwu-person-era { color: var(--accent-2); font-size: .62rem; letter-spacing: .1em; }
+.renwu-person-head h2 { margin: .35rem 0 .4rem; font-family: var(--font-kai); font-size: clamp(1.9rem, 4vw, 2.5rem); font-weight: 400; }
+.renwu-alias-list { display: flex; flex-wrap: wrap; gap: .35rem; }
+.renwu-alias { padding: .14rem .5rem; border: 1px solid var(--line); color: var(--muted); font-size: .64rem; }
+.renwu-person-counts { display: flex; flex-direction: column; align-items: flex-end; color: var(--faint); font-size: .62rem; white-space: nowrap; }
+.renwu-person-counts strong { color: var(--accent-2); font-family: var(--font-latin); font-size: 1.9rem; font-weight: 400; line-height: 1.2; }
+.renwu-cat-head { display: flex; align-items: baseline; gap: .6rem; margin: 1.8rem 0 .6rem; }
+.renwu-cat-head h3 { margin: 0; font-size: 1.05rem; font-weight: 500; }
+.renwu-cat-head span { color: var(--faint); font-size: .6rem; letter-spacing: .1em; }
+.renwu-docblock { margin-top: .55rem; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--elevated) 76%, transparent); }
+.renwu-docblock > summary { display: flex; align-items: baseline; gap: .8rem; padding: .75rem 1rem; cursor: pointer; list-style: none; user-select: none; }
+.renwu-docblock > summary::-webkit-details-marker { display: none; }
+.renwu-docblock > summary strong { color: var(--strong); font-size: .95rem; font-weight: 500; }
+.renwu-docblock__meta { color: var(--faint); font-size: .62rem; }
+.renwu-docblock__link { margin-left: auto; color: var(--faint); font-size: .62rem; text-decoration: none; }
+.renwu-docblock__link:hover { color: var(--accent-2); }
+.renwu-docblock[open] > summary { border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.renwu-inline-loading { padding: 1.6rem; }
+.renwu-chapter { padding: .4rem 1.2rem 1rem; }
+.renwu-chapter h4 { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; margin: 1rem 0 .2rem; padding-bottom: .35rem; border-bottom: 1px dashed var(--line); color: var(--muted); font-size: .78rem; font-weight: 500; }
+.renwu-chapter h4 small { color: var(--faint); font-size: .6rem; }
+.renwu-passage { margin: .65rem 0; color: var(--text); font-size: .92rem; line-height: 2.05; text-align: justify; }
+.renwu-person-link { color: var(--accent-2); text-decoration: underline dotted; text-underline-offset: .22em; }
+.renwu-person-link:hover { color: var(--emphasis); }
+.renwu-self { padding: 0 1px; border-radius: 2px; background: var(--emphasis-soft); color: var(--emphasis); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--emphasis) 55%, transparent); }
+
+@media (max-width: 1000px) {
+  .renwu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .renwu-doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .renwu-toolbar { grid-template-columns: 1fr; }
+  .renwu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .renwu-person-head { padding: 1rem; }
+}
+@media (max-width: 520px) {
+  .renwu-grid, .renwu-doc-grid { grid-template-columns: 1fr; }
+  .renwu-person-head { flex-direction: column; }
+  .renwu-person-counts { flex-direction: row; align-items: baseline; gap: .4rem; }
+  .renwu-docblock__meta { display: none; }
+}

@@ -11,6 +11,9 @@ const CurrencyConverter = lazy(() => import('./pages/tools/CurrencyConverter'));
 const CalculatorTool = lazy(() => import('./pages/tools/CalculatorTool'));
 const CalendarTool = lazy(() => import('./pages/tools/CalendarTool'));
 const ChineseComposer = lazy(() => import('./pages/tools/ChineseComposer'));
+const RenwuIndex = lazy(() => import('./pages/tools/RenwuIndex'));
+const RenwuPerson = lazy(() => import('./pages/tools/RenwuPerson'));
+const RenwuDoc = lazy(() => import('./pages/tools/RenwuDoc'));
 
 export default function App() {
   return (
@@ -26,6 +29,9 @@ export default function App() {
           <Route path="/tools/calculator" element={<CalculatorTool />} />
           <Route path="/tools/calendar" element={<CalendarTool />} />
           <Route path="/tools/chinese-composer" element={<ChineseComposer />} />
+          <Route path="/tools/renwu" element={<RenwuIndex />} />
+          <Route path="/tools/renwu/p/:id" element={<RenwuPerson />} />
+          <Route path="/tools/renwu/d/:docId" element={<RenwuDoc />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

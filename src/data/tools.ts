@@ -8,9 +8,10 @@ import {
   Languages,
   SquarePen,
   TextCursorInput,
+  Users,
 } from 'lucide-react';
 
-export type ToolCategory = '文字' | '文檔' | '計算' | '時間';
+export type ToolCategory = '文字' | '文檔' | '計算' | '時間' | '人文';
 
 export interface ToolDefinition {
   id: string;
@@ -112,5 +113,16 @@ export const tools: ToolDefinition[] = [
     icon: Braces,
     glyph: '字',
     keywords: ['漢字', '拼字', '拆字', '生僻字', 'IDS', '部件'],
+  },
+  {
+    id: 'renwu',
+    name: '先秦兩漢歷史人物索引',
+    english: 'Historical Figures Index',
+    description: '遍覽經傳、諸子與史書，人物、篇章、原文互證；同段共現者一鍵跳轉，同名異人分列。',
+    path: '/tools/renwu',
+    category: '人文',
+    icon: Users,
+    glyph: '人',
+    keywords: ['先秦', '兩漢', '人物', '諸子', '史記', '漢書', '索引', '傳記'],
   },
 ];

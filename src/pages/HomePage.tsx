@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { tools, type ToolCategory } from '../data/tools';
 
-const categories: Array<'全部' | ToolCategory> = ['全部', '文字', '文檔', '計算', '時間'];
+const categories: Array<'全部' | ToolCategory> = ['全部', '文字', '文檔', '計算', '時間', '人文'];
 
 export default function HomePage() {
   const [query, setQuery] = useState('');
@@ -22,7 +22,7 @@ export default function HomePage() {
           <p className="hero__owner">Wenxuan Xu's</p>
           <h1>Yojigen<br /><em>Poketto.</em></h1>
           <p className="hero__japanese" lang="ja">徐文軒の四次元ポケット</p>
-          <p className="hero__intro">八件順手的小工具，收在一隻沒有邊界的口袋。<br />不必登入，不被打擾，取用之後，繼續前行。</p>
+          <p className="hero__intro">九件順手的小工具，收在一隻沒有邊界的口袋。<br />不必登入，不被打擾，取用之後，繼續前行。</p>
           <div className="hero__actions">
             <a className="button button--primary" href="#tools">打開口袋 <ArrowDown size={15} /></a>
             <span className="privacy-note"><LockKeyhole size={14} /> 檔案與文字不上傳</span>
@@ -72,7 +72,7 @@ export default function HomePage() {
         <div className="section-heading"><div><span className="section-number">02</span><h2>關於口袋</h2></div></div>
         <div className="about-grid">
           <blockquote>「君子藏器於身，<br />待時而動。」<cite>《周易·繫辭下》</cite></blockquote>
-          <div><p>Yojigen Poketto 是 Wenxuan Xu 的私人工具架，也是一個開放使用的線上口袋。這裡沒有帳號、追蹤或繁複流程，只有讀寫、文檔與日常計算真正用得上的功能。</p><p>除了匯率更新所需的一次網絡請求，文字、PDF 與拼字查詢均在你的瀏覽器內完成。關掉分頁之前，Markdown 草稿也會先保存在此裝置。</p><div className="about-facts"><span><strong>08</strong> 件工具</span><span><strong>00</strong> 次檔案上傳</span><span><strong>∞</strong> 口袋容量</span></div></div>
+          <div><p>Yojigen Poketto 是 Wenxuan Xu 的私人工具架，也是一個開放使用的線上口袋。這裡沒有帳號、追蹤或繁複流程，只有讀寫、文檔與日常計算真正用得上的功能。</p><p>除了匯率更新所需的一次網絡請求，文字、PDF 與拼字查詢均在你的瀏覽器內完成。關掉分頁之前，Markdown 草稿也會先保存在此裝置。</p><div className="about-facts"><span><strong>09</strong> 件工具</span><span><strong>00</strong> 次檔案上傳</span><span><strong>∞</strong> 口袋容量</span></div></div>
         </div>
       </section>
     </main>
