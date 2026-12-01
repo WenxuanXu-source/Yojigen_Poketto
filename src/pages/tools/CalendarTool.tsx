@@ -1,78 +1,306 @@
-import { ChevronLeft, ChevronRight, Sun } from 'lucide-react';
-import { Solar } from 'lunar-typescript';
-import * as OpenCC from 'opencc-js';
-import { useMemo, useState } from 'react';
+import { BookOpen, Loader2, Sun } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import ToolShell from '../../components/ToolShell';
+import {
+  astroYearLabel,
+  CAL_MAX_YEAR,
+  CAL_MIN_YEAR,
+  daysInMonth,
+  findShuoByGanzhi,
+  formatDate,
+  ganzhiName,
+  ganzhiOfJdn,
+  gregorianFromJdn,
+  GREGORIAN_SWITCH_JDN,
+  jdnFromGregorian,
+  jdnFromJulian,
+  julianFromJdn,
+  lunarFromJdn,
+  lunarYearMonths,
+  monthName,
+  type CalendarDate,
+  type ShuoHit,
+} from '../../lib/shuorun';
+import { loadEventsAround, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 
-const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-const years = Array.from({ length: 201 }, (_, index) => 1900 + index);
-const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
-const traditional = OpenCC.Converter({ from: 'cn', to: 't' });
+type Mode = 'date' | 'ganzhi';
+type CalKind = 'julian' | 'gregorian';
 
-interface DayCell { year: number; month: number; day: number; other: boolean }
+const EVENT_RADIUS = 30;
+const GANZHI_LIST = Array.from({ length: 60 }, (_, index) => ganzhiName(index));
+const LUNAR_DAYS = [
+  '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
+  '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
+  '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十',
+];
+
+function lunarDayName(day: number): string {
+  return LUNAR_DAYS[day - 1] ?? String(day);
+}
+
+function parseYear(text: string): number | null {
+  const value = Number.parseInt(text, 10);
+  return Number.isFinite(value) && value >= 1 && value <= CAL_MAX_YEAR ? value : null;
+}
+
+interface EventState {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  events: ZztjEvent[];
+  meta: ZztjMeta | null;
+  error?: string;
+}
 
 export default function CalendarTool() {
-  const now = new Date();
-  const initial = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
-  const [cursor, setCursor] = useState({ year: initial.year, month: initial.month });
-  const [selected, setSelected] = useState(initial);
-  const selectedSolar = Solar.fromYmd(selected.year, selected.month, selected.day);
-  const selectedLunar = selectedSolar.getLunar();
+  const [mode, setMode] = useState<Mode>('date');
+  const [calKind, setCalKind] = useState<CalKind>('gregorian');
+  const [era, setEra] = useState<'ce' | 'bce'>('ce');
+  const [yearText, setYearText] = useState(String(new Date().getFullYear()));
+  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [day, setDay] = useState(new Date().getDate());
+  const [gzIndex, setGzIndex] = useState(0);
+  const [fromText, setFromText] = useState(String(CAL_MIN_YEAR));
+  const [toText, setToText] = useState('2024');
+  const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
+  const [retryTick, setRetryTick] = useState(0);
 
-  const cells = useMemo(() => {
-    const first = new Date(cursor.year, cursor.month - 1, 1);
-    const start = new Date(cursor.year, cursor.month - 1, 1 - first.getDay());
-    return Array.from({ length: 42 }, (_, index): DayCell => {
-      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
-      return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(), other: date.getMonth() + 1 !== cursor.month };
-    });
-  }, [cursor]);
+  const parsedYear = parseYear(yearText);
+  const astroYear = parsedYear === null ? null : era === 'bce' ? 1 - parsedYear : parsedYear;
+  const maxDay = daysInMonth(calKind, astroYear ?? 1, month);
+  const effectiveDay = Math.min(day, maxDay);
 
-  const moveMonth = (offset: number) => {
-    const next = new Date(cursor.year, cursor.month - 1 + offset, 1);
-    if (next.getFullYear() < 1900 || next.getFullYear() > 2100) return;
-    setCursor({ year: next.getFullYear(), month: next.getMonth() + 1 });
-  };
+  const jdn = useMemo(() => {
+    if (astroYear === null) return null;
+    return calKind === 'julian' ? jdnFromJulian(astroYear, month, effectiveDay) : jdnFromGregorian(astroYear, month, effectiveDay);
+  }, [astroYear, calKind, month, effectiveDay]);
 
-  const selectDay = (cell: DayCell) => {
-    setSelected({ year: cell.year, month: cell.month, day: cell.day });
-    if (cell.other) setCursor({ year: cell.year, month: cell.month });
-  };
+  const lunar = useMemo(() => (jdn === null ? null : lunarFromJdn(jdn)), [jdn]);
+
+  useEffect(() => {
+    setDay((current) => Math.min(current, daysInMonth(calKind, astroYear ?? 1, month)));
+  }, [calKind, astroYear, month]);
+
+  useEffect(() => {
+    if (jdn === null) {
+      setEvents({ status: 'idle', events: [], meta: null });
+      return;
+    }
+    let cancelled = false;
+    setEvents((current) => ({ status: 'loading', events: current.events, meta: current.meta }));
+    loadEventsAround(jdn, EVENT_RADIUS)
+      .then(({ meta, events: list }) => {
+        if (!cancelled) setEvents({ status: 'ready', events: list, meta });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setEvents({ status: 'error', events: [], meta: null, error: error instanceof Error ? error.message : '載入失敗' });
+      });
+    return () => { cancelled = true; };
+  }, [jdn, retryTick]);
+
+  const hits = useMemo<ShuoHit[]>(() => {
+    const from = Number.parseInt(fromText, 10);
+    const to = Number.parseInt(toText, 10);
+    if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
+    return findShuoByGanzhi(gzIndex, Math.min(from, to), Math.max(from, to));
+  }, [gzIndex, fromText, toText]);
 
   const goToday = () => {
-    setCursor({ year: initial.year, month: initial.month });
-    setSelected(initial);
+    const todayJdn = jdnFromGregorian(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
+    const date = gregorianFromJdn(todayJdn);
+    setCalKind('gregorian');
+    setEra('ce');
+    setYearText(String(date.y));
+    setMonth(date.m);
+    setDay(date.d);
   };
 
-  const festivals = [...selectedSolar.getFestivals(), ...selectedLunar.getFestivals()].map(traditional);
-  const yi = selectedLunar.getDayYi().map(traditional);
-  const ji = selectedLunar.getDayJi().map(traditional);
+  const openHit = (hit: ShuoHit) => {
+    const julian = julianFromJdn(hit.jdn);
+    setCalKind(hit.jdn >= GREGORIAN_SWITCH_JDN ? 'gregorian' : 'julian');
+    setEra(julian.y > 0 ? 'ce' : 'bce');
+    setYearText(String(julian.y > 0 ? julian.y : 1 - julian.y));
+    setMonth(julian.m);
+    setDay(julian.d);
+    setMode('date');
+  };
+
+  const monthEntry = lunar ? lunar.months.find((item) => item.m === lunar.month && item.leap === lunar.leap) : null;
+  const julianDate: CalendarDate | null = jdn === null ? null : julianFromJdn(jdn);
+  const gregorianDate: CalendarDate | null = jdn === null ? null : gregorianFromJdn(jdn);
+  const shuoJdn = monthEntry ? monthEntry.start : null;
+  const yearMonths = lunar ? lunarYearMonths(lunar.year) : null;
+  const visibleHits = hits.slice(0, 300);
 
   return (
     <ToolShell id="calendar" wide>
-      <section className="calendar-layout">
-        <div className="calendar-panel">
-          <div className="calendar-toolbar"><div className="calendar-month"><button type="button" onClick={() => moveMonth(-1)} aria-label="上一個月"><ChevronLeft size={19} /></button><h2>{cursor.year} <span>{monthNames[cursor.month - 1]}</span></h2><button type="button" onClick={() => moveMonth(1)} aria-label="下一個月"><ChevronRight size={19} /></button></div><button className="button button--quiet" type="button" onClick={goToday}><Sun size={14} /> 今天</button></div>
-          <div className="calendar-selects"><select aria-label="選擇年份" value={cursor.year} onChange={(event) => setCursor({ ...cursor, year: Number(event.target.value) })}>{years.map((year) => <option key={year} value={year}>{year} 年</option>)}</select><select aria-label="選擇月份" value={cursor.month} onChange={(event) => setCursor({ ...cursor, month: Number(event.target.value) })}>{monthNames.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></div>
-          <div className="calendar-weekdays">{weekdays.map((day) => <span key={day}>{day}</span>)}</div>
-          <div className="calendar-grid">{cells.map((cell) => {
-            const solar = Solar.fromYmd(cell.year, cell.month, cell.day);
-            const lunar = solar.getLunar();
-            const festival = lunar.getFestivals()[0] || solar.getFestivals()[0];
-            const lunarLabel = traditional(lunar.getJieQi() || festival || (lunar.getDay() === 1 ? `${lunar.getMonthInChinese()}月` : lunar.getDayInChinese()));
-            const isSelected = selected.year === cell.year && selected.month === cell.month && selected.day === cell.day;
-            const isToday = initial.year === cell.year && initial.month === cell.month && initial.day === cell.day;
-            return <button key={`${cell.year}-${cell.month}-${cell.day}`} className={`${cell.other ? 'is-other' : ''} ${isSelected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''}`} type="button" onClick={() => selectDay(cell)}><span>{cell.day}</span><small>{lunarLabel}</small>{isToday && <i />}</button>;
-          })}</div>
-        </div>
-        <aside className="day-detail">
-          <div className="day-detail__date"><span>{selected.year} / {String(selected.month).padStart(2, '0')}</span><strong>{selected.day}</strong><p>星期{traditional(selectedSolar.getWeekInChinese())} · {traditional(selectedSolar.getXingZuo())}座</p></div>
-          <div className="day-detail__lunar"><small>農曆</small><strong>{traditional(`${selectedLunar.getMonthInChinese()}月${selectedLunar.getDayInChinese()}`)}</strong><span>{traditional(selectedLunar.getYearInChinese())}年 · 屬{traditional(selectedLunar.getYearShengXiao())}</span></div>
-          <dl className="ganzhi-list"><div><dt>干支</dt><dd>{traditional(selectedLunar.getYearInGanZhi())} 年<br />{traditional(selectedLunar.getMonthInGanZhi())} 月<br />{traditional(selectedLunar.getDayInGanZhi())} 日</dd></div>{festivals.length > 0 && <div><dt>節日</dt><dd>{festivals.join('、')}</dd></div>}{selectedLunar.getJieQi() && <div><dt>節氣</dt><dd>{traditional(selectedLunar.getJieQi())}</dd></div>}</dl>
-          <div className="yiji"><div><span>宜</span><p>{yi.join('　') || '無'}</p></div><div><span>忌</span><p>{ji.join('　') || '無'}</p></div></div>
-        </aside>
-      </section>
-      <p className="calendar-note">宜忌為傳統曆書資料，僅作文化參考。日期範圍：1900—2100 年。</p>
+      <div className="shuorun-tabs" role="tablist" aria-label="查詢方式">
+        <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'is-active' : ''} onClick={() => setMode('date')}>日期查朔閏</button>
+        <button type="button" role="tab" aria-selected={mode === 'ganzhi'} className={mode === 'ganzhi' ? 'is-active' : ''} onClick={() => setMode('ganzhi')}>干支查日期</button>
+      </div>
+
+      {mode === 'date' ? (
+        <>
+          <section className="shuorun-query" aria-label="日期查詢">
+            <div className="shuorun-query__row">
+              <div className="segmented" role="group" aria-label="曆法">
+                <button type="button" className={calKind === 'julian' ? 'is-active' : ''} onClick={() => setCalKind('julian')}>儒略曆</button>
+                <button type="button" className={calKind === 'gregorian' ? 'is-active' : ''} onClick={() => setCalKind('gregorian')}>西曆</button>
+              </div>
+              <label className="shuorun-field">
+                <span>紀元</span>
+                <div className="shuorun-field__split">
+                  <select value={era} onChange={(event) => setEra(event.target.value as 'ce' | 'bce')} aria-label="紀元">
+                    <option value="ce">公元</option>
+                    <option value="bce">公元前</option>
+                  </select>
+                  <input type="number" inputMode="numeric" min={1} max={era === 'bce' ? 2100 : CAL_MAX_YEAR} value={yearText} onChange={(event) => setYearText(event.target.value)} aria-label="年份" />
+                </div>
+              </label>
+              <label className="shuorun-field">
+                <span>月</span>
+                <select value={month} onChange={(event) => setMonth(Number(event.target.value))} aria-label="月份">
+                  {Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} 月</option>)}
+                </select>
+              </label>
+              <label className="shuorun-field">
+                <span>日</span>
+                <select value={effectiveDay} onChange={(event) => setDay(Number(event.target.value))} aria-label="日期">
+                  {Array.from({ length: maxDay }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} 日</option>)}
+                </select>
+              </label>
+              <button className="button button--quiet" type="button" onClick={goToday}><Sun size={14} /> 今天</button>
+            </div>
+            <p className="shuorun-hint">儒略曆用於一五八二年以前的西方日期；西曆（格里曆）於一五八二年十月十五日啟用，此前按推算值顯示。查詢範圍：朔閏表西元前105年—西元2200年。</p>
+          </section>
+
+          <section className="shuorun-result">
+            <div className="shuorun-main">
+              {lunar && julianDate && gregorianDate ? (
+                <>
+                  <article className="shuorun-card">
+                    <div className="shuorun-card__head">
+                      <small>{astroYearLabel(lunar.year)} · 中國曆</small>
+                      <strong>{lunar.ganzhi}年（{lunar.zodiac}）{monthName(lunar.month, lunar.leap)}{lunarDayName(lunar.day)}</strong>
+                    </div>
+                    <dl className="shuorun-dl">
+                      <div><dt>儒略曆</dt><dd>{formatDate(julianDate)}</dd></div>
+                      <div><dt>西曆</dt><dd>{formatDate(gregorianDate)}</dd></div>
+                      <div><dt>當日干支</dt><dd><em>{ganzhiOfJdn(jdn!)}</em>日</dd></div>
+                      <div>
+                        <dt>本月朔日</dt>
+                        <dd>
+                          {monthName(lunar.month, lunar.leap)}朔 <em>{ganzhiOfJdn(shuoJdn!)}</em>日 · 儒略曆 {formatDate(julianFromJdn(shuoJdn!))}
+                        </dd>
+                      </div>
+                      <div><dt>大小月</dt><dd>{monthEntry?.days === 30 ? '大月（30日）' : monthEntry?.days === 29 ? '小月（29日）' : `${monthEntry?.days} 日`}</dd></div>
+                    </dl>
+                  </article>
+
+                  <div className="shuorun-card shuorun-year">
+                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}（{lunar.ganzhi}年）凡 {yearMonths?.length ?? 12} 月</div>
+                    <div className="shuorun-year__scroll">
+                      <table className="shuorun-table">
+                        <thead><tr><th>月</th><th>朔日干支</th><th>儒略曆</th><th>西曆</th><th>日數</th></tr></thead>
+                        <tbody>
+                          {lunar.months.map((item) => (
+                            <tr key={`${item.m}-${item.leap}`} className={item.m === lunar.month && item.leap === lunar.leap ? 'is-current' : ''}>
+                              <td>{monthName(item.m, item.leap)}</td>
+                              <td>{ganzhiOfJdn(item.start)}</td>
+                              <td>{formatDate(julianFromJdn(item.start))}</td>
+                              <td>{formatDate(gregorianFromJdn(item.start))}</td>
+                              <td>{item.days} 日</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <article className="shuorun-card shuorun-outside">
+                  <strong>{astroYear === null ? '請輸入有效年份' : '此日期不在朔閏表收錄範圍'}</strong>
+                  <p>{astroYear === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前105年（漢武帝太初改曆前後）至西元2200年。若日期在此前的春秋戰國秦漢之交，仍可在右側查看《資治通鑑》以年為單位的紀年史事。'}</p>
+                </article>
+              )}
+            </div>
+
+            <aside className="shuorun-events" aria-label="同期史事">
+              <header>
+                <strong><BookOpen size={14} /> 同期史事</strong>
+                <small>{events.status === 'loading' ? '載入中' : events.status === 'ready' ? `${events.events.length} 則 · 前後三十日` : events.status === 'error' ? '載入失敗' : '—'}</small>
+              </header>
+              <div className="shuorun-events__list">
+                {events.status === 'error' ? (
+                  <div className="shuorun-events__empty">
+                    <p>史事資料載入失敗（{events.error}）。</p>
+                    <button className="button button--quiet" type="button" onClick={() => setRetryTick((value) => value + 1)}><Loader2 size={14} /> 重試</button>
+                  </div>
+                ) : events.status === 'ready' && events.events.length === 0 ? (
+                  <p className="shuorun-events__empty">前後三十日內未檢索到《資治通鑑》史事。</p>
+                ) : (
+                  events.events.map((event, index) => (
+                    <article className="zztj-event" key={`${event.v}-${event.s}-${index}`}>
+                      <header>
+                        <span>{events.meta?.vols[event.v] ?? `卷${event.v}`}</span>
+                        <small>{event.era}（{event.gz}，{event.y}年）{event.ml ? ` · ${event.ml}` : ''}</small>
+                        {event.a ? <i className="zztj-event__approx" title="朔閏表此前未收錄，僅按紀年定位">據年</i> : null}
+                      </header>
+                      <p>{event.t}</p>
+                    </article>
+                  ))
+                )}
+              </div>
+              <footer>原文取自維基文庫《資治通鑑》，出處為卷次紀年。朔閏以研究復原曆表為準，與史籍干支偶有一二日之差。</footer>
+            </aside>
+          </section>
+        </>
+      ) : (
+        <>
+          <section className="shuorun-query" aria-label="干支查詢">
+            <div className="shuorun-gz-grid" role="group" aria-label="選擇朔日干支">
+              {GANZHI_LIST.map((name, index) => (
+                <button key={name} type="button" className={index === gzIndex ? 'is-active' : ''} onClick={() => setGzIndex(index)}>{name}</button>
+              ))}
+            </div>
+            <div className="shuorun-query__row">
+              <label className="shuorun-field">
+                <span>起年（負數為公元前）</span>
+                <input type="number" inputMode="numeric" value={fromText} onChange={(event) => setFromText(event.target.value)} aria-label="起始年份" />
+              </label>
+              <label className="shuorun-field">
+                <span>迄年</span>
+                <input type="number" inputMode="numeric" value={toText} onChange={(event) => setToText(event.target.value)} aria-label="結束年份" />
+              </label>
+              <span className="shuorun-count">共 {hits.length} 個{ganzhiName(gzIndex)}日朔</span>
+            </div>
+          </section>
+
+          <div className="shuorun-hits">
+            {hits.length === 0 ? (
+              <p className="shuorun-hits-empty">此範圍內沒有以{ganzhiName(gzIndex)}日為朔的月份。試放寬年份或改選干支。</p>
+            ) : (
+              visibleHits.map((hit) => (
+                <button className="shuorun-hit" type="button" key={`${hit.year}-${hit.month}-${hit.leap}`} onClick={() => openHit(hit)}>
+                  <span className="shuorun-hit__gz">{ganzhiName(gzIndex)}朔</span>
+                  <span>儒略曆 {formatDate(julianFromJdn(hit.jdn))}</span>
+                  <span className="shuorun-hit__meta">西曆 {formatDate(gregorianFromJdn(hit.jdn))}</span>
+                  <span className="shuorun-hit__meta">{astroYearLabel(hit.year)} {monthName(hit.month, hit.leap)} · {hit.days === 30 ? '大' : '小'}</span>
+                </button>
+              ))
+            )}
+          </div>
+          {hits.length > 300 ? <p className="shuorun-hint">僅顯示前 300 筆，可收窄年份範圍。</p> : null}
+          <p className="shuorun-hint">干支為六十日循環，任一日干支約每隔六十日重現；此處列出所有以此干支配為朔日的月份，點擊可跳回日期查詢。</p>
+        </>
+      )}
+
+      <aside className="tool-note">
+        <strong>關於朔閏表</strong>
+        <p>朔閏依張培瑜《三千五百年曆日天象》等研究復原之曆表（經 ytliu0/ChineseCalendar，GPL-3.0）整理，上溯《二十史朔閏表》傳統；西元前105年至2200年間各月朔日干支、大小月與閏月皆可互查。各代實行曆法與復原推算偶有差池，干支朔與史籍所記或差一二日。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於史事檢索</strong>
+        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。查詢日的前後三十日內若有史事，於右欄列出原文、卷次與紀年；西元前105年以前朔閏未收，該段史事僅以紀年定位，標註「據年」。</p>
+      </aside>
     </ToolShell>
   );
 }

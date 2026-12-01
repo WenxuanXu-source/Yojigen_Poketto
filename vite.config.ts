@@ -10,7 +10,6 @@ export default defineConfig({
         manualChunks: {
           'pdf-engine': ['pdf-lib'],
           'chinese-converter': ['opencc-js'],
-          calendar: ['lunar-typescript'],
         },
       },
     },

@@ -1,0 +1,3 @@
+資治通鑑史事文本：維基文庫（zh.wikisource.org），CC BY-SA 4.0；原文為公有領域。
+朔閏曆表：整理自 ytliu0/ChineseCalendar（GitHub，GPL-3.0），其資料源於張培瑜《三千五百年曆日天象》、陳垣《二十史朔閏表》等研究著作。
+本目錄 JSON 為建置產物，由 scripts/build_history_data.mjs 生成。
