@@ -399,6 +399,7 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-table tbody tr:last-child td { border-bottom: 0; }
 .shuorun-table tbody tr:hover { background: var(--accent-soft); }
 .shuorun-table tr.is-current { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.shuorun-table tr.is-clickable { cursor: pointer; }
 .shuorun-table td:nth-child(2) { color: var(--accent-2); }
 .shuorun-annals__list { margin: 0; padding: .4rem 0; list-style: none; }
 .shuorun-annals__list li { display: flex; gap: .8rem; padding: .5rem 1.1rem; border-bottom: 1px solid var(--line); }

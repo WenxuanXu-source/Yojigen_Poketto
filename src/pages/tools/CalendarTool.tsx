@@ -19,15 +19,16 @@ import {
   lunarYearMonths,
   monthName,
   type CalendarDate,
+  type LunarMonth,
   type ShuoHit,
 } from '../../lib/shuorun';
-import { loadEventsAround, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
-import { annalsForYear, qinchuForMonth } from '../../lib/nianbiao';
+import { loadEventsRange, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
+import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
 import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras } from '../../lib/eras';
 import type { CalSource } from '../../lib/shuorun';
 
-type Mode = 'date' | 'ganzhi';
+type Mode = 'date' | 'ganzhi' | 'year';
 type CalKind = 'julian' | 'gregorian';
 
 const EVENT_RADIUS = 30;
@@ -53,6 +54,15 @@ function parseYear(text: string): number | null {
   return Number.isFinite(value) && value >= 1 && value <= CAL_MAX_YEAR ? value : null;
 }
 
+function parseQueryYear(text: string): number | null {
+  const value = Number.parseInt(text, 10);
+  return Number.isFinite(value) && value >= 1 && value <= 9999 ? value : null;
+}
+
+function ganzhiOfYear(astro: number): string {
+  return ganzhiName(((astro - 4) % 60 + 60) % 60);
+}
+
 interface EventState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   events: ZztjEvent[];
@@ -60,8 +70,154 @@ interface EventState {
   error?: string;
 }
 
+type SamgukData = NonNullable<ReturnType<typeof samgukForYear>>;
+
+function MonthTable({ months, current, onPick }: { months: LunarMonth[]; current?: LunarMonth | null; onPick?: (month: LunarMonth) => void }) {
+  return (
+    <div className="shuorun-year__scroll">
+      <table className="shuorun-table">
+        <thead><tr><th>月</th><th>朔日干支</th><th>儒略曆</th><th>西曆</th><th>日數</th><th>來源</th></tr></thead>
+        <tbody>
+          {months.map((item) => (
+            <tr
+              key={item.start}
+              className={`${current && item.start === current.start ? 'is-current' : ''}${onPick ? ' is-clickable' : ''}`}
+              onClick={onPick ? () => onPick(item) : undefined}
+            >
+              <td>{monthName(item.m, item.leap)}</td>
+              <td>{ganzhiOfJdn(item.start)}</td>
+              <td>{formatDate(julianFromJdn(item.start))}</td>
+              <td>{formatDate(gregorianFromJdn(item.start))}</td>
+              <td>{item.days} 日</td>
+              <td>{SRC_SHORT[item.source ?? 'tpy']}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EraComparison({ year, jdn }: { year: number; jdn?: number | null }) {
+  const jpHits = japanEras(year);
+  const vnHits = vietnamEras(year);
+  const hijri = jdn == null ? null : hijriFromJdn(jdn);
+  return (
+    <div className="shuorun-card shuorun-eras">
+      <div className="shuorun-year__caption">紀元對照 · {astroYearLabel(year)}<small>{jdn != null ? '回曆為表曆推算 · ' : ''}佛曆＝西曆＋543 · 檀紀＝西曆＋2333</small></div>
+      <dl className="shuorun-dl">
+        <div><dt>佛曆</dt><dd><em>{buddhistYear(year)}</em> 年</dd></div>
+        {hijri ? (
+          <div><dt>回曆</dt><dd><em>{hijri.y}</em> 年 {hijri.m} 月 {hijri.d} 日</dd></div>
+        ) : null}
+        {jpHits.length ? (
+          <div>
+            <dt>日本</dt>
+            <dd>
+              {jpHits.map((hit, index) => (
+                <span key={`${hit.name}-${hit.start}`}>
+                  {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
+                </span>
+              ))}
+            </dd>
+          </div>
+        ) : null}
+        {vnHits.length ? (
+          <div>
+            <dt>越南</dt>
+            <dd>
+              {vnHits.map((hit, index) => (
+                <span key={`${hit.name}-${hit.start}`}>
+                  {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
+                </span>
+              ))}
+            </dd>
+          </div>
+        ) : null}
+        <div><dt>檀紀</dt><dd><em>{dangiYear(year)}</em> 年</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+function AnnalsCard({ annals }: { annals: AnnalsYear }) {
+  return (
+    <div className="shuorun-card shuorun-annals">
+      <div className="shuorun-year__caption">史記{annals.tableName} · {astroYearLabel(annals.y)}{annals.gz ? `（${annals.gz}）` : ''}</div>
+      <ul className="shuorun-annals__list">
+        {annals.entries.map((entry) => (
+          <li key={entry.state}><span>{entry.state}</span><p>{entry.text}</p></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SamgukCard({ samguk }: { samguk: SamgukData }) {
+  return (
+    <div className="shuorun-card shuorun-annals">
+      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 原文照錄</small></div>
+      <ul className="shuorun-annals__list">
+        {samguk.china.length ? (
+          <li><span>中國</span><p>{samguk.china.join(' · ')}</p></li>
+        ) : null}
+        {samguk.states.map((state) => {
+          if (!state.cell.length && !state.king) return null;
+          const hasAccession = state.cell.some((line) => /即位|元年/.test(line));
+          const detail = state.cell.join(' · ');
+          const text = state.king && !hasAccession ? (detail ? `${state.king} · ${detail}` : state.king) : detail;
+          return (
+            <li key={state.state}>
+              <span>{state.state}</span>
+              <p>{text}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function EventsPanel({ state, onRetry, scope, emptyText }: { state: EventState; onRetry: () => void; scope: 'day' | 'year'; emptyText: string }) {
+  return (
+    <aside className="shuorun-events" aria-label="同期史事">
+      <header>
+        <strong><BookOpen size={14} /> 同期史事</strong>
+        <small>{state.status === 'loading' ? '載入中' : state.status === 'ready' ? `${state.events.length} 則 · ${scope === 'year' ? '全年' : '前後三十日'}` : state.status === 'error' ? '載入失敗' : '—'}</small>
+      </header>
+      <div className="shuorun-events__list">
+        {state.status === 'error' ? (
+          <div className="shuorun-events__empty">
+            <p>史事資料載入失敗（{state.error}）。</p>
+            <button className="button button--quiet" type="button" onClick={onRetry}><Loader2 size={14} /> 重試</button>
+          </div>
+        ) : state.status === 'ready' && state.events.length === 0 ? (
+          <p className="shuorun-events__empty">{emptyText}</p>
+        ) : (
+          state.events.map((event, index) => (
+            <article className="zztj-event" key={`${event.v}-${event.s}-${index}`}>
+              <header>
+                <span>{state.meta?.vols[event.v] ?? `卷${event.v}`}</span>
+                <small>{event.era}（{event.gz}，{event.y}年）{event.ml ? ` · ${event.ml}` : ''}</small>
+                {event.a ? <i className="zztj-event__approx" title="朔閏表此前未收錄，僅按紀年定位">據年</i> : null}
+              </header>
+              <p>{event.t}</p>
+            </article>
+          ))
+        )}
+      </div>
+      <footer>原文取自維基文庫《資治通鑑》，出處為卷次紀年。朔閏以研究復原曆表為準，與史籍干支偶有一二日之差。</footer>
+    </aside>
+  );
+}
+
+function initialMode(): Mode {
+  const tab = new URLSearchParams(window.location.search).get('tab');
+  return tab === 'year' || tab === 'ganzhi' ? tab : 'date';
+}
+
 export default function CalendarTool() {
-  const [mode, setMode] = useState<Mode>('date');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [calKind, setCalKind] = useState<CalKind>('gregorian');
   const [era, setEra] = useState<'ce' | 'bce'>('ce');
   const [yearText, setYearText] = useState(String(new Date().getFullYear()));
@@ -70,6 +226,8 @@ export default function CalendarTool() {
   const [gzIndex, setGzIndex] = useState(0);
   const [fromText, setFromText] = useState(String(CAL_MIN_YEAR));
   const [toText, setToText] = useState('2024');
+  const [qEra, setQEra] = useState<'ce' | 'bce'>('ce');
+  const [qYearText, setQYearText] = useState(String(new Date().getFullYear()));
   const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
   const [retryTick, setRetryTick] = useState(0);
 
@@ -85,18 +243,46 @@ export default function CalendarTool() {
 
   const lunar = useMemo(() => (jdn === null ? null : lunarFromJdn(jdn)), [jdn]);
 
+  const qParsed = parseQueryYear(qYearText);
+  const qAstro = qParsed === null ? null : qEra === 'bce' ? 1 - qParsed : qParsed;
+  const yearGz = qAstro === null ? '' : ganzhiOfYear(qAstro);
+  const yearMonths = useMemo(
+    () => (qAstro === null || qAstro < CAL_MIN_YEAR || qAstro > CAL_MAX_YEAR ? null : lunarYearMonths(qAstro)),
+    [qAstro],
+  );
+  const yearAnnals = qAstro === null ? null : annalsForYear(qAstro);
+  const yearSamguk = qAstro === null ? null : samgukForYear(qAstro);
+
+  const qWindow = useMemo(() => {
+    if (qAstro === null) return null;
+    if (yearMonths && yearMonths.length) {
+      const first = yearMonths[0];
+      const last = yearMonths[yearMonths.length - 1];
+      return { from: first.start, to: last.start + last.days - 1 };
+    }
+    return { from: jdnFromJulian(qAstro, 1, 1), to: jdnFromJulian(qAstro, 12, 31) };
+  }, [qAstro, yearMonths]);
+
+  const eventQuery = useMemo(() => {
+    if (mode === 'year') {
+      if (qWindow === null) return null;
+      return { from: qWindow.from, to: qWindow.to };
+    }
+    return jdn === null ? null : { from: jdn - EVENT_RADIUS, to: jdn + EVENT_RADIUS };
+  }, [mode, jdn, qWindow]);
+
   useEffect(() => {
     setDay((current) => Math.min(current, daysInMonth(calKind, astroYear ?? 1, month)));
   }, [calKind, astroYear, month]);
 
   useEffect(() => {
-    if (jdn === null) {
+    if (eventQuery === null) {
       setEvents({ status: 'idle', events: [], meta: null });
       return;
     }
     let cancelled = false;
     setEvents((current) => ({ status: 'loading', events: current.events, meta: current.meta }));
-    loadEventsAround(jdn, EVENT_RADIUS)
+    loadEventsRange(eventQuery.from, eventQuery.to)
       .then(({ meta, events: list }) => {
         if (!cancelled) setEvents({ status: 'ready', events: list, meta });
       })
@@ -104,7 +290,7 @@ export default function CalendarTool() {
         if (!cancelled) setEvents({ status: 'error', events: [], meta: null, error: error instanceof Error ? error.message : '載入失敗' });
       });
     return () => { cancelled = true; };
-  }, [jdn, retryTick]);
+  }, [eventQuery, retryTick]);
 
   const hits = useMemo<ShuoHit[]>(() => {
     const from = Number.parseInt(fromText, 10);
@@ -123,9 +309,9 @@ export default function CalendarTool() {
     setDay(date.d);
   };
 
-  const openHit = (hit: ShuoHit) => {
-    const julian = julianFromJdn(hit.jdn);
-    setCalKind(hit.jdn >= GREGORIAN_SWITCH_JDN ? 'gregorian' : 'julian');
+  const openJdn = (targetJdn: number) => {
+    const julian = julianFromJdn(targetJdn);
+    setCalKind(targetJdn >= GREGORIAN_SWITCH_JDN ? 'gregorian' : 'julian');
     setEra(julian.y > 0 ? 'ce' : 'bce');
     setYearText(String(julian.y > 0 ? julian.y : 1 - julian.y));
     setMonth(julian.m);
@@ -133,23 +319,23 @@ export default function CalendarTool() {
     setMode('date');
   };
 
+  const openHit = (hit: ShuoHit) => openJdn(hit.jdn);
+  const retry = () => setRetryTick((value) => value + 1);
+
   const monthEntry = lunar ? lunar.months.find((item) => jdn !== null && jdn >= item.start && jdn < item.start + item.days) ?? null : null;
   const julianDate: CalendarDate | null = jdn === null ? null : julianFromJdn(jdn);
   const gregorianDate: CalendarDate | null = jdn === null ? null : gregorianFromJdn(jdn);
   const shuoJdn = monthEntry ? monthEntry.start : null;
-  const yearMonths = lunar ? lunarYearMonths(lunar.year) : null;
-  const visibleHits = hits.slice(0, 300);
   const annals = lunar ? annalsForYear(lunar.year) : null;
   const qinchu = lunar ? qinchuForMonth(lunar.month >= 10 && !lunar.leap ? lunar.year - 1 : lunar.year, lunar.month, lunar.leap) : null;
   const samguk = lunar ? samgukForYear(lunar.year) : null;
-  const jpHits = lunar ? japanEras(lunar.year) : [];
-  const vnHits = lunar ? vietnamEras(lunar.year) : [];
-  const hijri = jdn === null ? null : hijriFromJdn(jdn);
+  const visibleHits = hits.slice(0, 300);
 
   return (
     <ToolShell id="calendar" wide>
       <div className="shuorun-tabs" role="tablist" aria-label="查詢方式">
         <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'is-active' : ''} onClick={() => setMode('date')}>日期查朔閏</button>
+        <button type="button" role="tab" aria-selected={mode === 'year'} className={mode === 'year' ? 'is-active' : ''} onClick={() => setMode('year')}>按年查詢</button>
         <button type="button" role="tab" aria-selected={mode === 'ganzhi'} className={mode === 'ganzhi' ? 'is-active' : ''} onClick={() => setMode('ganzhi')}>干支查日期</button>
       </div>
 
@@ -211,72 +397,14 @@ export default function CalendarTool() {
                     </dl>
                   </article>
 
-                  <div className="shuorun-card shuorun-eras">
-                    <div className="shuorun-year__caption">紀元對照 · {astroYearLabel(lunar.year)}<small>回曆為表曆推算 · 佛曆＝西曆＋543 · 檀紀＝西曆＋2333</small></div>
-                    <dl className="shuorun-dl">
-                      <div><dt>佛曆</dt><dd><em>{buddhistYear(lunar.year)}</em> 年</dd></div>
-                      {hijri ? (
-                        <div><dt>回曆</dt><dd><em>{hijri.y}</em> 年 {hijri.m} 月 {hijri.d} 日</dd></div>
-                      ) : null}
-                      {jpHits.length ? (
-                        <div>
-                          <dt>日本</dt>
-                          <dd>
-                            {jpHits.map((hit, index) => (
-                              <span key={`${hit.name}-${hit.start}`}>
-                                {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
-                              </span>
-                            ))}
-                          </dd>
-                        </div>
-                      ) : null}
-                      {vnHits.length ? (
-                        <div>
-                          <dt>越南</dt>
-                          <dd>
-                            {vnHits.map((hit, index) => (
-                              <span key={`${hit.name}-${hit.start}`}>
-                                {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
-                              </span>
-                            ))}
-                          </dd>
-                        </div>
-                      ) : null}
-                      <div><dt>檀紀</dt><dd><em>{dangiYear(lunar.year)}</em> 年</dd></div>
-                    </dl>
-                  </div>
+                  <EraComparison year={lunar.year} jdn={jdn} />
 
                   <div className="shuorun-card shuorun-year">
-                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''}（{lunar.ganzhi}年）凡 {yearMonths?.length ?? 12} 月</div>
-                    <div className="shuorun-year__scroll">
-                      <table className="shuorun-table">
-                        <thead><tr><th>月</th><th>朔日干支</th><th>儒略曆</th><th>西曆</th><th>日數</th><th>來源</th></tr></thead>
-                        <tbody>
-                          {lunar.months.map((item) => (
-                            <tr key={item.start} className={monthEntry !== null && item.start === monthEntry.start ? 'is-current' : ''}>
-                              <td>{monthName(item.m, item.leap)}</td>
-                              <td>{ganzhiOfJdn(item.start)}</td>
-                              <td>{formatDate(julianFromJdn(item.start))}</td>
-                              <td>{formatDate(gregorianFromJdn(item.start))}</td>
-                              <td>{item.days} 日</td>
-                              <td>{SRC_SHORT[item.source ?? 'tpy']}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''}（{lunar.ganzhi}年）凡 {lunar.months.length} 月</div>
+                    <MonthTable months={lunar.months} current={monthEntry} />
                   </div>
 
-                  {annals ? (
-                    <div className="shuorun-card shuorun-annals">
-                      <div className="shuorun-year__caption">史記{annals.tableName} · {astroYearLabel(annals.y)}{annals.gz ? `（${annals.gz}）` : ''}</div>
-                      <ul className="shuorun-annals__list">
-                        {annals.entries.map((entry) => (
-                          <li key={entry.state}><span>{entry.state}</span><p>{entry.text}</p></li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
+                  {annals ? <AnnalsCard annals={annals} /> : null}
 
                   {qinchu ? (
                     <div className="shuorun-card shuorun-annals">
@@ -289,65 +417,58 @@ export default function CalendarTool() {
                     </div>
                   ) : null}
 
-                  {samguk ? (
-                    <div className="shuorun-card shuorun-annals">
-                      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 原文照錄</small></div>
-                      <ul className="shuorun-annals__list">
-                        {samguk.china.length ? (
-                          <li><span>中國</span><p>{samguk.china.join(' · ')}</p></li>
-                        ) : null}
-                        {samguk.states.map((state) => {
-                          if (!state.cell.length && !state.king) return null;
-                          const hasAccession = state.cell.some((line) => /即位|元年/.test(line));
-                          const detail = state.cell.join(' · ');
-                          const text = state.king && !hasAccession ? (detail ? `${state.king} · ${detail}` : state.king) : detail;
-                          return (
-                            <li key={state.state}>
-                              <span>{state.state}</span>
-                              <p>{text}</p>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ) : null}
+                  {samguk ? <SamgukCard samguk={samguk} /> : null}
                 </>
               ) : (
                 <article className="shuorun-card shuorun-outside">
                   <strong>{astroYear === null ? '請輸入有效年份' : '此日期不在朔閏表收錄範圍'}</strong>
-                  <p>{astroYear === null ? '年份需為正整數，或切換公元／公元前。' : `朔閏表自西元前221年（秦王政二十六年）至西元2200年。前221至前105年為古曆復原層（秦曆、殷曆二說並列，存疑）；此範圍外可於右側查看《資治通鑑》以年為單位的紀年史事。`}</p>
+                  <p>{astroYear === null ? '年份需為正整數，或切換公元／公元前。' : `朔閏表自西元前221年（秦王政二十六年）至西元2200年。前221至前105年為古曆復原層（秦曆、殷曆二說並列，存疑）；此範圍外可切換「按年查詢」閱覽年表與《資治通鑑》紀年史事。`}</p>
                 </article>
               )}
             </div>
 
-            <aside className="shuorun-events" aria-label="同期史事">
-              <header>
-                <strong><BookOpen size={14} /> 同期史事</strong>
-                <small>{events.status === 'loading' ? '載入中' : events.status === 'ready' ? `${events.events.length} 則 · 前後三十日` : events.status === 'error' ? '載入失敗' : '—'}</small>
-              </header>
-              <div className="shuorun-events__list">
-                {events.status === 'error' ? (
-                  <div className="shuorun-events__empty">
-                    <p>史事資料載入失敗（{events.error}）。</p>
-                    <button className="button button--quiet" type="button" onClick={() => setRetryTick((value) => value + 1)}><Loader2 size={14} /> 重試</button>
-                  </div>
-                ) : events.status === 'ready' && events.events.length === 0 ? (
-                  <p className="shuorun-events__empty">前後三十日內未檢索到《資治通鑑》史事。</p>
-                ) : (
-                  events.events.map((event, index) => (
-                    <article className="zztj-event" key={`${event.v}-${event.s}-${index}`}>
-                      <header>
-                        <span>{events.meta?.vols[event.v] ?? `卷${event.v}`}</span>
-                        <small>{event.era}（{event.gz}，{event.y}年）{event.ml ? ` · ${event.ml}` : ''}</small>
-                        {event.a ? <i className="zztj-event__approx" title="朔閏表此前未收錄，僅按紀年定位">據年</i> : null}
-                      </header>
-                      <p>{event.t}</p>
-                    </article>
-                  ))
-                )}
-              </div>
-              <footer>原文取自維基文庫《資治通鑑》，出處為卷次紀年。朔閏以研究復原曆表為準，與史籍干支偶有一二日之差。</footer>
-            </aside>
+            <EventsPanel state={events} onRetry={retry} scope="day" emptyText="前後三十日內未檢索到《資治通鑑》史事。" />
+          </section>
+        </>
+      ) : mode === 'year' ? (
+        <>
+          <section className="shuorun-query" aria-label="按年查詢">
+            <div className="shuorun-query__row">
+              <label className="shuorun-field">
+                <span>紀元</span>
+                <div className="shuorun-field__split">
+                  <select value={qEra} onChange={(event) => setQEra(event.target.value as 'ce' | 'bce')} aria-label="紀元">
+                    <option value="ce">公元</option>
+                    <option value="bce">公元前</option>
+                  </select>
+                  <input type="number" inputMode="numeric" min={1} max={qEra === 'bce' ? 9999 : CAL_MAX_YEAR} value={qYearText} onChange={(event) => setQYearText(event.target.value)} aria-label="按年查詢年份" />
+                </div>
+              </label>
+              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}（${yearGz}年）`}</span>
+            </div>
+            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。</p>
+          </section>
+
+          <section className="shuorun-result">
+            <div className="shuorun-main">
+              {yearMonths ? (
+                <div className="shuorun-card shuorun-year">
+                  <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(qAstro!)}（{yearGz}年）凡 {yearMonths.length} 月<small>點月份列可跳至該月朔日</small></div>
+                  <MonthTable months={yearMonths} onPick={(item) => openJdn(item.start)} />
+                </div>
+              ) : (
+                <article className="shuorun-card shuorun-outside">
+                  <strong>{qAstro === null ? '請輸入有效年份' : '此年不在朔閏表收錄範圍'}</strong>
+                  <p>{qAstro === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前221年（秦王政二十六年）至西元2200年。此範圍外按年仍可查《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）。'}</p>
+                </article>
+              )}
+
+              {qAstro === null ? null : <EraComparison year={qAstro} />}
+              {yearAnnals ? <AnnalsCard annals={yearAnnals} /> : null}
+              {yearSamguk ? <SamgukCard samguk={yearSamguk} /> : null}
+            </div>
+
+            <EventsPanel state={events} onRetry={retry} scope="year" emptyText="此年未檢索到《資治通鑑》史事（或此年不在其紀事範圍）。" />
           </section>
         </>
       ) : (
@@ -396,11 +517,11 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於史事檢索</strong>
-        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。查詢日的前後三十日內若有史事，於右欄列出原文、卷次與紀年；早於古曆復原層（西元前221年）的史事僅以紀年定位，標註「據年」。</p>
+        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。日期查詢檢索當日前後三十日；按年查詢檢索該中國曆年全年。右欄列出原文、卷次與紀年；早於古曆復原層（西元前221年）的史事僅以紀年定位，標註「據年」。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於年表與月表</strong>
-        <p>十二諸侯年表（前841–前477）、六國年表（前476–前207）、秦楚之際月表（前209–前202）原文取自維基文庫《史記》（CC BY-SA 4.0），列國紀年與史事照錄。年表以正月所在西曆年標年；月表二表原樣保存，「滅秦以後」各月月名依行序推定（首年正月起，餘年十月起，漢二年、五年有後九月）。查詢日所在中國曆年若在年表範圍內，於朔閏表下方列出該年列國紀年；若在月表範圍內，另列該月屬國史事。</p>
+        <p>十二諸侯年表（前841–前477）、六國年表（前476–前207）、秦楚之際月表（前209–前202）原文取自維基文庫《史記》（CC BY-SA 4.0），列國紀年與史事照錄。年表以正月所在西曆年標年；月表二表原樣保存，「滅秦以後」各月月名依行序推定（首年正月起，餘年十月起，漢二年、五年有後九月）。日期查詢時，該日所在中國曆年若在年表範圍內，於朔閏表下方列出該年列國紀年；若在月表範圍內，另列該月屬國史事。按年查詢僅列年表。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
@@ -408,7 +529,7 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於紀元對照</strong>
-        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日越年號表據維基百科（CC BY-SA 4.0）整理。檀紀＝西曆＋2333。</p>
+        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日；按年查詢不繫日，故不列回曆。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日越年號表據維基百科（CC BY-SA 4.0）整理。檀紀＝西曆＋2333。</p>
       </aside>
     </ToolShell>
   );

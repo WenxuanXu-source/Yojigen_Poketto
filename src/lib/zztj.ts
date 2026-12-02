@@ -46,10 +46,8 @@ function loadBucket(meta: ZztjMeta, index: number): Promise<ZztjEvent[]> {
   return promise;
 }
 
-export async function loadEventsAround(jdn: number, radius: number): Promise<{ meta: ZztjMeta; events: ZztjEvent[] }> {
+export async function loadEventsRange(from: number, to: number): Promise<{ meta: ZztjMeta; events: ZztjEvent[] }> {
   const meta = await loadZztjMeta();
-  const from = jdn - radius;
-  const to = jdn + radius;
   const clamp = (v: number) => Math.min(Math.max(v, 0), meta.buckets - 1);
   const b0 = clamp(Math.floor((from - meta.min) / meta.span));
   const b1 = clamp(Math.floor((to - meta.min) / meta.span));
@@ -59,4 +57,8 @@ export async function loadEventsAround(jdn: number, radius: number): Promise<{ m
     .filter((event) => event.e >= from && event.s <= to)
     .sort((x, y) => x.s - y.s || x.v - y.v);
   return { meta, events };
+}
+
+export function loadEventsAround(jdn: number, radius: number): Promise<{ meta: ZztjMeta; events: ZztjEvent[] }> {
+  return loadEventsRange(jdn - radius, jdn + radius);
 }
