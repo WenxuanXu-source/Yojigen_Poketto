@@ -10,6 +10,7 @@ const WordCounter = lazy(() => import('./pages/tools/WordCounter'));
 const CurrencyConverter = lazy(() => import('./pages/tools/CurrencyConverter'));
 const CalculatorTool = lazy(() => import('./pages/tools/CalculatorTool'));
 const CalendarTool = lazy(() => import('./pages/tools/CalendarTool'));
+const YinliTool = lazy(() => import('./pages/tools/YinliTool'));
 const RenwuIndex = lazy(() => import('./pages/tools/RenwuIndex'));
 const RenwuPerson = lazy(() => import('./pages/tools/RenwuPerson'));
 const RenwuDoc = lazy(() => import('./pages/tools/RenwuDoc'));
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/tools/currency-converter" element={<CurrencyConverter />} />
           <Route path="/tools/calculator" element={<CalculatorTool />} />
           <Route path="/tools/calendar" element={<CalendarTool />} />
+          <Route path="/tools/yinli" element={<YinliTool />} />
           <Route path="/tools/chinese-composer" element={<ExternalRedirect url="https://character.wenxuanxu.uk" />} />
           <Route path="/tools/renwu" element={<RenwuIndex />} />
           <Route path="/tools/renwu/p/:id" element={<RenwuPerson />} />

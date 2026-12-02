@@ -464,6 +464,50 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-hit__meta { color: var(--muted); }
 .shuorun-hits-empty { margin: 0; padding: 2.5rem 1rem; color: var(--faint); font-size: .74rem; text-align: center; }
 
+/* ── 殷曆譜 ── */
+.yinli-strong-gz { margin-left: .55em; color: var(--accent-2); font-family: var(--font-cjk); font-size: .78em; letter-spacing: .08em; }
+.yinli-note { margin: 0 1.3rem 1rem; padding: .6rem .8rem; border-left: 2px solid var(--emphasis); background: var(--bg-2); color: var(--muted); font-size: .68rem; line-height: 1.95; }
+.yinli-quick { display: flex; flex-wrap: wrap; gap: .5rem; }
+.yinli-quick .button { min-height: 34px; padding: .4rem .7rem; font-size: .66rem; }
+.yinli-hit-list { max-height: 420px; overflow: auto; }
+.yinli-section-title { display: flex; align-items: center; gap: .55rem; margin-top: .5rem; padding-bottom: .55rem; border-bottom: 1px solid var(--line-strong); color: var(--accent-2); font-family: var(--font-kai); font-size: .95rem; letter-spacing: .12em; }
+.yinli-section-title svg { color: var(--accent); }
+.yinli-record__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.3rem .8rem; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.yinli-record__head > div { display: flex; flex-direction: column; gap: .3rem; }
+.yinli-record__head strong { color: var(--strong); font-family: var(--font-kai); font-size: 1.15rem; font-weight: 400; }
+.yinli-record__head small { color: var(--faint); font-size: .62rem; text-align: right; }
+.yinli-badge { width: fit-content; padding: .1rem .4rem; border: 1px solid var(--line-strong); color: var(--accent-2); font-size: .58rem; letter-spacing: .12em; }
+.yinli-record__date { margin: 0; padding: .65rem 1.3rem; color: var(--muted); font-size: .72rem; letter-spacing: .05em; }
+.yinli-record__date em { color: var(--accent-2); font-style: normal; }
+.yinli-record__text { margin: 0 1.3rem 1rem; padding: .75rem 1rem; border-left: 3px solid var(--accent); background: var(--bg-2); color: var(--text); font-family: var(--font-kai); font-size: .9rem; line-height: 2.05; }
+.yinli-record__calc { margin: 0 1.3rem 1rem; padding: .8rem 1rem; border: 1px dashed var(--line-strong); background: var(--bg-2); font-size: .74rem; line-height: 2; }
+.yinli-record__calc p { margin: 0; }
+.yinli-record__calc p + p { margin-top: .45rem; }
+.yinli-record__calc strong { color: var(--accent-2); font-weight: 400; }
+.yinli-record__calc .yinli-warn { padding-left: .6rem; border-left: 2px solid var(--emphasis); }
+.yinli-warn { color: var(--emphasis); }
+.yinli-record__note, .yinli-record__source { margin: 0 1.3rem; padding: .5rem 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .64rem; line-height: 1.9; }
+.yinli-record__source { padding-bottom: 1rem; color: var(--faint); }
+.yinli-prose { margin: 0; padding: .8rem 1.3rem; color: var(--text); font-family: var(--font-kai); font-size: .86rem; line-height: 2.1; }
+.yinli-prose + .yinli-prose { padding-top: 0; }
+.yinli-prose.yinli-warn { color: var(--emphasis); }
+.yinli-list { margin: 0; padding: .5rem 1.3rem 1rem; list-style: none; }
+.yinli-list li { padding: .5rem 0; border-bottom: 1px dashed var(--line); color: var(--muted); font-size: .76rem; line-height: 1.95; }
+.yinli-list li:last-child { border-bottom: 0; }
+.yinli-list li strong { color: var(--accent-2); font-weight: 400; }
+.yinli-sources li { overflow-wrap: anywhere; }
+.yinli-about { display: flex; flex-direction: column; gap: 1.2rem; }
+.yinli-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: start; }
+.yinli-compare .shuorun-card { min-width: 0; }
+
+@media (max-width: 800px) {
+  .yinli-compare { grid-template-columns: 1fr; }
+  .yinli-record__head { flex-direction: column; }
+  .yinli-record__head small { text-align: left; }
+  .yinli-record__text, .yinli-record__calc, .yinli-record__note, .yinli-record__source { margin-inline: 1rem; }
+  .yinli-note { margin-inline: 1rem; }
+}
+
 .ids-search-panel { margin-bottom: 1.2rem; }
 .ids-search { display: flex; align-items: center; gap: .8rem; padding: .65rem .7rem .65rem 1rem; border: 1px solid var(--line-strong); background: var(--elevated); }
 .ids-search > svg { color: var(--accent); }
