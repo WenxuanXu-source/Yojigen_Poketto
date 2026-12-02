@@ -516,9 +516,94 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .yinli-about { display: flex; flex-direction: column; gap: 1.2rem; }
 .yinli-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: start; }
 .yinli-compare .shuorun-card { min-width: 0; }
+.yinli-campaign { display: flex; flex-direction: column; gap: 1.2rem; }
+.yinli-campaign__chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.yinli-campaign__chips button { padding: .5rem 1rem; border: 1px solid var(--line-strong); background: var(--elevated); color: var(--muted); font-family: var(--font-kai); font-size: .84rem; letter-spacing: .1em; }
+.yinli-campaign__chips button:hover { border-color: var(--accent); color: var(--accent-2); }
+.yinli-campaign__chips button.is-active { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.yinli-campaign__header .shuorun-card__head strong { font-size: 1.7rem; }
+.yinli-campaign__views { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.yinli-campaign__view { min-width: 0; padding-bottom: .5rem; }
+.yinli-campaign__view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding: .9rem 1.1rem .3rem; }
+.yinli-campaign__view-head strong { color: var(--strong); font-family: var(--font-kai); font-size: 1rem; font-weight: 400; }
+.yinli-campaign__view-head span { flex: none; padding: .1rem .45rem; border: 1px solid var(--line-strong); color: var(--accent-2); font-size: .6rem; letter-spacing: .08em; white-space: nowrap; }
+.yinli-campaign__view-abs { margin: 0; padding: .35rem 1.1rem; color: var(--accent-2); font-size: .7rem; line-height: 1.9; }
+.yinli-campaign__view-basis { margin: 0; padding: .2rem 1.1rem .6rem; color: var(--muted); font-size: .7rem; line-height: 1.9; }
+.yinli-campaign__view .yinli-record__note { margin: 0 1.1rem; }
+.yinli-campaign__check { padding-bottom: .9rem; }
+.yinli-campaign__check .shuorun-hint { padding: 0 1.3rem; }
+.yinli-campaign__combos { display: flex; flex-wrap: wrap; gap: .55rem; padding: .8rem 1.3rem .6rem; }
+.yinli-campaign__combos button { display: flex; flex-direction: column; gap: .25rem; min-width: 8.5rem; padding: .5rem .8rem; border: 1px solid var(--line-strong); background: var(--bg-2); text-align: left; }
+.yinli-campaign__combos strong { color: var(--muted); font-size: .68rem; font-weight: 400; letter-spacing: .08em; }
+.yinli-campaign__combos span { color: var(--faint); font-family: var(--font-latin); font-size: .8rem; }
+.yinli-campaign__combos button:hover { border-color: var(--accent); }
+.yinli-campaign__combos button.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.yinli-campaign__combos button.is-active strong { color: var(--accent-2); }
+.yinli-campaign__combos button.is-best span { color: var(--emphasis); }
+.yinli-campaign__toggle { display: flex; align-items: center; gap: .45rem; margin: .2rem 1.3rem 0; color: var(--muted); font-size: .68rem; }
+.yinli-campaign__timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(9.5rem, 1fr); gap: .5rem; overflow-x: auto; padding-bottom: .2rem; }
+.yinli-campaign__timeline button { display: flex; flex-direction: column; gap: .3rem; padding: .6rem .75rem; border: 1px solid var(--line-strong); background: var(--elevated); color: var(--muted); text-align: left; }
+.yinli-campaign__timeline button strong { color: var(--text); font-family: var(--font-kai); font-size: .82rem; font-weight: 400; letter-spacing: .05em; white-space: nowrap; }
+.yinli-campaign__timeline button span { color: var(--faint); font-size: .6rem; line-height: 1.6; }
+.yinli-campaign__timeline button:hover { border-color: var(--accent); }
+.yinli-campaign__timeline button.is-active { border-color: var(--accent); background: var(--accent); }
+.yinli-campaign__timeline button.is-active strong, .yinli-campaign__timeline button.is-active span { color: var(--on-accent); }
+.yinli-campaign__stage-note { margin: 0; padding: .55rem .9rem; border-left: 2px solid var(--accent); background: var(--bg-2); color: var(--muted); font-size: .68rem; line-height: 1.9; }
+.yinli-campaign__filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .9rem; }
+.yinli-campaign__filters .shuorun-count { margin-left: auto; }
+.yinli-campaign__search { flex: 1 1 14rem; max-width: 26rem; }
+.yinli-campaign__search input { width: 100%; }
+.yinli-campaign__table { white-space: normal; }
+.yinli-campaign__table th, .yinli-campaign__table td { vertical-align: top; }
+.yinli-campaign__table td { font-family: var(--font-cjk); font-size: .72rem; line-height: 1.85; }
+.yinli-campaign__table tr.is-mismatch { background: var(--bg-2); box-shadow: inset 2px 0 0 var(--emphasis); }
+.yinli-campaign__text { min-width: 21rem; font-family: var(--font-kai); font-size: .8rem; }
+.yinli-campaign__stage-tag { display: inline-block; margin-right: .5rem; padding: 0 .35rem; border: 1px solid var(--line-strong); color: var(--faint); font-family: var(--font-latin); font-size: .55rem; letter-spacing: .04em; vertical-align: .1em; }
+.yinli-campaign__row-note { display: block; margin-top: .25rem; color: var(--faint); font-size: .62rem; line-height: 1.7; }
+.yinli-campaign__ref { color: var(--faint); font-family: var(--font-latin); font-size: .66rem; overflow-wrap: anywhere; }
+.yinli-campaign__calc { padding: 0; border: 0; border-bottom: 1px dashed var(--accent); background: transparent; color: var(--accent-2); font-family: var(--font-latin); font-size: .7rem; cursor: pointer; }
+.yinli-campaign__calc:hover { border-bottom-style: solid; color: var(--emphasis); }
+.yinli-campaign__dingsi { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: .9rem 1.3rem; }
+.yinli-campaign__dingsi > div > strong { display: block; margin-bottom: .45rem; color: var(--accent-2); font-size: .68rem; font-weight: 400; letter-spacing: .08em; }
+.yinli-campaign__dingsi-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+.yinli-campaign__dingsi-list .shuorun-hit { width: auto; grid-template-columns: auto auto auto; gap: .45rem; padding: .35rem .6rem; border: 1px solid var(--line-strong); background: var(--bg-2); font-size: .66rem; }
+.yinli-campaign__row-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: .6rem 1.3rem 1rem; }
+.yinli-campaign__key { padding-bottom: .2rem; }
+.yinli-campaign__key-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .9rem 1.3rem .7rem; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.yinli-campaign__key-head strong { color: var(--strong); font-family: var(--font-kai); font-size: 1.05rem; font-weight: 400; }
+.yinli-campaign__key-head small { color: var(--faint); font-family: var(--font-latin); font-size: .62rem; text-align: right; }
+.yinli-campaign__key .yinli-record__text { margin-top: .9rem; }
+.yinli-campaign__relative { margin: .9rem 1.3rem 0; color: var(--accent-2); font-size: .68rem; letter-spacing: .05em; }
+.yinli-campaign__chain-list { margin: 0; padding: .2rem 1.3rem 1rem; list-style: none; }
+.yinli-campaign__chain-list li { position: relative; display: grid; grid-template-columns: 1.5rem 1fr; gap: .7rem; padding: .55rem 0; }
+.yinli-campaign__chain-list li:not(:last-child)::before { content: ''; position: absolute; left: .72rem; top: 2rem; bottom: -.2rem; width: 1px; background: var(--line-strong); }
+.yinli-campaign__chain-dot { display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--faint); font-family: var(--font-latin); font-size: .6rem; }
+.yinli-campaign__chain-body { min-width: 0; }
+.yinli-campaign__chain-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: .6rem; }
+.yinli-campaign__chain-head strong { color: var(--text); font-family: var(--font-kai); font-size: .82rem; font-weight: 400; }
+.yinli-campaign__chain-head button { padding: 0; border: 0; border-bottom: 1px dashed var(--line-strong); background: transparent; color: var(--accent-2); font-size: .6rem; cursor: pointer; }
+.yinli-campaign__chain-head button:hover { border-bottom-color: var(--accent); color: var(--emphasis); }
+.yinli-campaign__chain-text { margin: .25rem 0 0; color: var(--muted); font-family: var(--font-kai); font-size: .76rem; line-height: 1.95; }
+.yinli-campaign__note { padding: 1rem 1.3rem; }
+.yinli-campaign__note strong { display: block; margin-bottom: .35rem; color: var(--accent-2); font-family: var(--font-kai); font-size: .92rem; font-weight: 400; }
+.yinli-campaign__note p { margin: 0; color: var(--muted); font-size: .76rem; line-height: 2; }
 
 @media (max-width: 800px) {
   .yinli-compare { grid-template-columns: 1fr; }
+  .yinli-campaign__header .shuorun-card__head strong { font-size: 1.4rem; }
+  .yinli-campaign__views { grid-template-columns: 1fr; }
+  .yinli-campaign__dingsi { grid-template-columns: 1fr; padding-inline: 1rem; }
+  .yinli-campaign__text { min-width: 16rem; }
+  .yinli-campaign__check .shuorun-hint { padding-inline: 1rem; }
+  .yinli-campaign__combos { padding-inline: 1rem; }
+  .yinli-campaign__toggle { margin-inline: 1rem; }
+  .yinli-campaign__timeline { grid-auto-columns: minmax(8rem, 1fr); }
+  .yinli-campaign__key-head { flex-direction: column; gap: .25rem; }
+  .yinli-campaign__key-head small { text-align: left; }
+  .yinli-campaign__relative { margin-inline: 1rem; }
+  .yinli-campaign__chain-list { padding-inline: 1rem; }
+  .yinli-campaign__search { max-width: none; }
+  .yinli-campaign__filters .shuorun-count { margin-left: 0; }
   .yinli-record__head { flex-direction: column; }
   .yinli-record__head small { text-align: left; }
   .yinli-record__text, .yinli-record__calc, .yinli-record__note, .yinli-record__source { margin-inline: 1rem; }
@@ -670,6 +755,8 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .currency-result p { flex-direction: column; gap: .1rem; }
   .currency-card footer { flex-direction: column; gap: .2rem; }
   .shuorun-tabs button { padding: .7rem .4rem; font-size: .7rem; }
+  .yinli-tabs { flex-wrap: wrap; }
+  .yinli-tabs button { flex: 1 1 33.33%; border-bottom: 1px solid var(--line); }
   .shuorun-query { padding: .8rem; gap: .8rem; }
   .shuorun-query__row { gap: .55rem; }
   .segmented button { padding: .5rem .7rem; }

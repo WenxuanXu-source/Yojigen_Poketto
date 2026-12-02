@@ -1,6 +1,7 @@
 import { BookOpen, ScrollText } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import ToolShell from '../../components/ToolShell';
+import YinliCampaigns from './YinliCampaigns';
 import inscriptionsData from '../../data/yinli_inscriptions.json';
 import { daysInMonth, formatDate, ganzhiName, gregorianFromJdn, jdnFromGregorian, jdnFromJulian, julianFromJdn } from '../../lib/shuorun';
 import {
@@ -27,7 +28,7 @@ import {
   type YinliMonth,
 } from '../../lib/yinli';
 
-type Mode = 'date' | 'year' | 'ganzhi' | 'records' | 'about';
+type Mode = 'date' | 'year' | 'ganzhi' | 'records' | 'campaigns' | 'about';
 type CalKind = 'julian' | 'gregorian';
 
 interface RecordEntry {
@@ -305,11 +306,12 @@ export default function YinliTool() {
 
   return (
     <ToolShell id="yinli" wide>
-      <div className="shuorun-tabs" role="tablist" aria-label="殷曆譜查詢方式">
+      <div className="shuorun-tabs yinli-tabs" role="tablist" aria-label="殷曆譜查詢方式">
         <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'is-active' : ''} onClick={() => setMode('date')}>日期查殷曆</button>
         <button type="button" role="tab" aria-selected={mode === 'year'} className={mode === 'year' ? 'is-active' : ''} onClick={() => setMode('year')}>王年查月朔</button>
         <button type="button" role="tab" aria-selected={mode === 'ganzhi'} className={mode === 'ganzhi' ? 'is-active' : ''} onClick={() => setMode('ganzhi')}>干支查日</button>
         <button type="button" role="tab" aria-selected={mode === 'records'} className={mode === 'records' ? 'is-active' : ''} onClick={() => setMode('records')}>文獻日譜</button>
+        <button type="button" role="tab" aria-selected={mode === 'campaigns'} className={mode === 'campaigns' ? 'is-active' : ''} onClick={() => setMode('campaigns')}>征伐日譜</button>
         <button type="button" role="tab" aria-selected={mode === 'about'} className={mode === 'about' ? 'is-active' : ''} onClick={() => setMode('about')}>周祭與說明</button>
       </div>
 
@@ -577,6 +579,16 @@ export default function YinliTool() {
             </aside>
           </section>
         </>
+      ) : mode === 'campaigns' ? (
+        <YinliCampaigns
+          onOpenYear={(nextChronology, nextReignId, nextWangnian) => {
+            setChronology(nextChronology);
+            setReignId(nextReignId);
+            setWangnian(nextWangnian);
+            setMode('year');
+          }}
+          onOpenJdn={openJdn}
+        />
       ) : (
         <>
           <section className="yinli-about">
