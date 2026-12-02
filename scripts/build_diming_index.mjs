@@ -200,9 +200,12 @@ function parseXuHanZhi() {
   let zhouMark = 0;
   for (const c of XHZ_CHAPTERS) {
     const file = path.join(CORPUS, 'base/houhanshu', `${c}.txt`);
-    const text = prepWikitext(fs.readFileSync(file, 'utf8'));
+    const rawText = fs.readFileSync(file, 'utf8');
+    const text = prepWikitext(rawText);
     CONV_SIMP = !isTradText(text);
     CONV = CONV_SIMP ? s2t : gbOnly;
+    const chapLabel = s2tText(scanChapterLabel(rawText, XHZ_CHAPTERS.indexOf(c)))
+      .replace(/'{2,}/g, '').trim();
     // 卷首州郡目錄行（如「汉中　巴郡　…—益州」），用於校正 ◎ 式郡名
     const expected = [];
     for (const ln of text.split('\n')) {
@@ -235,7 +238,7 @@ function parseXuHanZhi() {
         const name = mH[2];
         if (/^(?:史論|序|贊|評|目録|目錄|凡例)$/.test(name)) continue;
         if (mH[1].length === 2 && STATE_HEADING.test(name)) { curZhou = CONV(name); continue; } // == 司隸 == / == 交州 ==
-        cur = { nameRaw: name, note: '', counties: [], zhou: curZhou, convSimp: CONV_SIMP };
+        cur = { nameRaw: name, note: '', counties: [], zhou: curZhou, convSimp: CONV_SIMP, chap: chapLabel };
         junList.push(cur);
         continue;
       }
@@ -257,7 +260,7 @@ function parseXuHanZhi() {
           curZhou = CONV(exp.zhou);
         }
         if (!name) continue;
-        cur = { nameRaw: name, note: note.replace(/\u0002([^\u0003]*)\u0003/g, ''), counties: [], zhou: curZhou, convSimp: CONV_SIMP };
+        cur = { nameRaw: name, note: note.replace(/\u0002([^\u0003]*)\u0003/g, ''), counties: [], zhou: curZhou, convSimp: CONV_SIMP, chap: chapLabel };
         junList.push(cur);
         continue;
       }
@@ -269,7 +272,7 @@ function parseXuHanZhi() {
       while ((m = reE.exec(line))) {
         found = true;
         const e = splitEntry(m[1], m[2]);
-        if (ENTRY_NAME_OK.test(e.nameRaw)) cur.counties.push(e);
+        if (ENTRY_NAME_OK.test(e.nameRaw)) { e.chap = cur.chap; cur.counties.push(e); }
       }
       if (found) continue;
       // 郡頭注（首行）：先嘗試補全郡名，再剝離郡名
@@ -287,8 +290,8 @@ function parseXuHanZhi() {
       }
       // 普通式縣條目：名，注
       const mE = /^([\p{Script=Han}〓]{1,6})[，,](.*)$/u.exec(line);
-      if (mE) { cur.counties.push(splitEntry(mE[1], mE[2])); continue; }
-      if (ENTRY_NAME_OK.test(line)) { cur.counties.push({ nameRaw: line, note: '', quotes: [] }); continue; }
+      if (mE) { const e = splitEntry(mE[1], mE[2]); e.chap = cur.chap; cur.counties.push(e); continue; }
+      if (ENTRY_NAME_OK.test(line)) { cur.counties.push({ nameRaw: line, note: '', quotes: [], chap: cur.chap }); continue; }
       if (process.env.DEBUG_UNPARSED) console.error('DROP [' + (cur?.nameRaw || '?') + ']', JSON.stringify(line.slice(0, 90)));
     }
   }
@@ -321,7 +324,7 @@ function splitCounty(c, cf) {
     const re3 = new RegExp(r.source, 'g');
     while ((m = re3.exec(note))) ren.push(m[1]);
   }
-  return { name, kind, note, sub, old, ren, quotes: (c.quotes || []).map(cf) };
+  return { name, kind, note, sub, old, ren, chap: c.chap || '', quotes: (c.quotes || []).map(cf) };
 }
 
 const CN_DIGIT = { 〇: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -823,7 +826,8 @@ function cleanScanText(raw) {
   return t;
 }
 function scanChapterLabel(raw, idx) {
-  const m = /^\s*\|\s*section\s*=\s*(.+)$/m.exec(raw);
+  const m = /^\s*\|\s*section\s*=\s*(.+)$/m.exec(raw)
+    || /\{\{[^{}]*?\|\s*section\s*=\s*([^|}\n]+)/.exec(raw);
   if (m) {
     let s = m[1]
       .replace(/<ref[^>]*\/>/g, '').replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, '')
@@ -1075,7 +1079,7 @@ function cmdEmit() {
       ce.types.add(c.kind);
       ce.recs.push({ era: '後漢', lvl: c.kind, jun: normName(j.name), zhou: j.zhou || '', note: c.note || '', mang: '', ren: '', old: Array.isArray(c.old) && c.old.length ? c.old.map((x) => (typeof x === 'string' ? x : x.name)).join('|') : '' });
       { const ct = s2tName(c.name); if (normName(ct) !== ct) ce.aliases.add(ct); }
-      for (const q of c.quotes || []) ce.quotes.push({ w: '續漢志劉昭注', h: '', t: q });
+      for (const q of c.quotes || []) ce.quotes.push({ w: '續漢志劉昭注', h: c.chap || '', t: q });
       for (const s of c.sub || []) {
         const se = get(s.name);
         if (!se) continue;
