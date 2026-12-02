@@ -55,13 +55,19 @@ export default function HomePage() {
           {filtered.map((tool) => {
             const Icon = tool.icon;
             const number = tools.indexOf(tool) + 1;
-            return (
-              <Link className="tool-card" to={tool.path} key={tool.id}>
+            const external = /^https?:/.test(tool.path);
+            const body = (
+              <>
                 <div className="tool-card__top"><span className="tool-card__number">{String(number).padStart(2, '0')} / {tool.category}</span><Icon size={23} strokeWidth={1.25} /></div>
                 <span className="tool-card__glyph" aria-hidden="true">{tool.glyph}</span>
                 <div className="tool-card__body"><small>{tool.english}</small><h3>{tool.name}</h3><p>{tool.description}</p></div>
-                <div className="tool-card__footer"><span>開啟工具</span><ArrowUpRight size={16} /></div>
-              </Link>
+                <div className="tool-card__footer"><span>{external ? '前往獨立站點' : '開啟工具'}</span><ArrowUpRight size={16} /></div>
+              </>
+            );
+            return external ? (
+              <a className="tool-card" href={tool.path} key={tool.id}>{body}</a>
+            ) : (
+              <Link className="tool-card" to={tool.path} key={tool.id}>{body}</Link>
             );
           })}
         </div>

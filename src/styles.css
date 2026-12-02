@@ -672,6 +672,45 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .renwu-person-link { color: var(--accent-2); text-decoration: underline dotted; text-underline-offset: .22em; }
 .renwu-person-link:hover { color: var(--emphasis); }
 .renwu-self { padding: 0 1px; border-radius: 2px; background: var(--emphasis-soft); color: var(--emphasis); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--emphasis) 55%, transparent); }
+.renwu-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; margin: 0 0 1rem; }
+.renwu-filter { display: flex; flex-direction: column; gap: .3rem; color: var(--faint); font-size: .6rem; letter-spacing: .1em; }
+.renwu-filter select, .renwu-filter input { height: 38px; padding: 0 .6rem; border: 1px solid var(--line-strong); background: var(--bg-2); color: var(--text); font-size: .76rem; letter-spacing: 0; }
+.renwu-filter--rel input { min-width: 240px; }
+.renwu-filters > .button { min-height: 38px; padding: .4rem .8rem; }
+.renwu-card__gloss { display: -webkit-box; overflow: hidden; color: var(--faint); font-size: .63rem; line-height: 1.5; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.renwu-tag { padding: 0 .3rem; margin-right: .35rem; border: 1px solid var(--line); color: var(--accent-2); font-size: .58rem; font-style: normal; }
+.renwu-alias--tag { border-color: color-mix(in srgb, var(--accent-2) 45%, transparent); color: var(--accent-2); }
+.renwu-person-gloss { margin: .55rem 0 0; color: var(--muted); font-size: .72rem; line-height: 1.8; }
+.renwu-wiki-link { display: inline-block; margin-top: .5rem; color: var(--accent-2); font-size: .68rem; letter-spacing: .04em; text-decoration: none; }
+.renwu-wiki-link:hover { color: var(--emphasis); }
+.renwu-rel { margin-bottom: 1.2rem; }
+.renwu-rel-group { margin-top: .8rem; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--elevated) 76%, transparent); }
+.renwu-rel-group h4 { margin: 0; padding: .5rem 1rem; border-bottom: 1px solid var(--line); background: var(--bg-2); color: var(--muted); font-size: .7rem; font-weight: 500; letter-spacing: .12em; }
+.renwu-rel-body { padding: .35rem 1rem .55rem; }
+.renwu-rel-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: .6rem; padding: .32rem 0; border-bottom: 1px dashed var(--line); }
+.renwu-rel-row:last-child { border-bottom: 0; }
+.renwu-rel-key { color: var(--faint); font-size: .64rem; letter-spacing: .08em; line-height: 1.9; }
+.renwu-rel-list { display: flex; flex-wrap: wrap; gap: .35rem; }
+.renwu-rel-chip { display: inline-flex; align-items: baseline; gap: .28rem; padding: .12rem .5rem; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font-size: .74rem; line-height: 1.7; text-decoration: none; }
+a.renwu-rel-chip:hover { border-color: var(--line-strong); background: var(--accent-soft); color: var(--accent-2); }
+.renwu-rel-chip em { color: var(--faint); font-family: var(--font-latin); font-size: .6rem; font-style: normal; }
+.renwu-rel-chip--ext { border-style: dashed; color: var(--muted); }
+.renwu-rel-note { margin: .7rem 0 0; color: var(--faint); font-size: .64rem; line-height: 1.8; }
+.renwu-uncertain { margin-top: 2rem; }
+.renwu-uncertain--person { padding-top: 1rem; border-top: 1px dashed var(--line); }
+.renwu-uncertain-note { margin: 0 0 .9rem; max-width: 64rem; color: var(--faint); font-size: .7rem; line-height: 1.9; }
+.renwu-uncertain-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.renwu-uncertain-chip { display: inline-flex; align-items: baseline; gap: .32rem; padding: .18rem .55rem; border: 1px dashed var(--line-strong); background: var(--bg-2); color: var(--text); font-size: .8rem; text-decoration: none; }
+.renwu-uncertain-chip:hover { border-style: solid; border-color: var(--accent-2); color: var(--accent-2); }
+.renwu-uncertain-chip em { color: var(--faint); font-family: var(--font-latin); font-size: .6rem; font-style: normal; }
+.renwu-uncertain-mark { padding: 0 1px; background: none; color: var(--emphasis); border-bottom: 2px dotted color-mix(in srgb, var(--emphasis) 55%, transparent); }
+.renwu-passage--uncertain { margin-bottom: .15rem; }
+.renwu-uncertain-anno { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; margin: 0 0 1rem; color: var(--faint); font-size: .7rem; }
+.renwu-uncertain-kind { padding: .05rem .42rem; border: 1px dashed var(--line-strong); color: var(--muted); font-size: .6rem; letter-spacing: .06em; }
+.renwu-uncertain-anno__label { color: var(--faint); font-size: .62rem; letter-spacing: .1em; }
+.renwu-uncertain-cands { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+.renwu-uncertain-none { color: var(--faint); }
+.renwu-rel-chip--self { border-color: color-mix(in srgb, var(--emphasis) 55%, transparent); background: var(--emphasis-soft); color: var(--emphasis); }
 
 @media (max-width: 1000px) {
   .renwu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -681,6 +720,9 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .renwu-toolbar { grid-template-columns: 1fr; }
   .renwu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .renwu-person-head { padding: 1rem; }
+  .renwu-filter--rel input { min-width: 0; width: 100%; }
+  .renwu-filter--rel { flex: 1 1 100%; }
+  .renwu-rel-row { grid-template-columns: 64px minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .renwu-grid, .renwu-doc-grid { grid-template-columns: 1fr; }

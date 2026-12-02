@@ -562,6 +562,7 @@ function mineRelations(t, spans, meta) {
 }
 
 let matchAudit = null;
+let matchUncertain = null;
 
 function matchDoc(docs, persons, aliasMap) {
   const trie = buildTrie(aliasMap);
@@ -579,14 +580,17 @@ function matchDoc(docs, persons, aliasMap) {
   });
   const chapterCounts = new Map(); // per chapter: personIdx → count (pass1+current)
   const mentionTotals = new Map();
-  const audit = { attributed: 0, courtesySkipped: 0, stateResolved: 0, genitive: 0, dropped: 0, dropSamples: [] };
+  const audit = { attributed: 0, courtesySkipped: 0, stateResolved: 0, genitive: 0, dropped: 0, uncertain: 0, dropSamples: [] };
+  const uncertain = []; // 未能確定所指之稱謂：{ w, c, p, a, k, x }
   const debug = process.env.RENWU_DEBUG ? [] : null;
   let dbgLeft = process.env.RENWU_SCOREDBG ? 80 : 0;
 
   for (const doc of docs) {
     const docEra = doc.work.era;
     const luCentered = ['chunqiu', 'gongyang', 'guliang', 'zuozhuan'].includes(doc.work.id);
+    let chSeq = 0;
     for (const ch of doc.chapters) {
+      const chI = chSeq++;
       const chCounts = new Map();
       const chStates = new Map();
       for (const raw of ch.passages) {
@@ -652,6 +656,28 @@ function matchDoc(docs, persons, aliasMap) {
           if (!pool) return ids;
           const extra = pool.filter((ix) => !ids.includes(ix) && persons[ix].state && (persons[ix].state === chTopState || passStates.has(persons[ix].state)));
           return extra.length ? [...ids, ...extra] : ids;
+        };
+        // 「存疑」：matchDoc 判定不了了之的稱謂，逐段落記錄原位與可能指向（僅供覆核，不入正文繫聯）
+        const uncertainSeen = new Set();
+        const rankCands = (ids) => {
+          const score = (ix) => {
+            const q = persons[ix];
+            let s = Math.min(2, Math.log1p(q.mentions) * 0.3);
+            if (q.state) {
+              if (chTopState && q.state === chTopState) s += 4;
+              if (passStates.has(q.state)) s += 2;
+            }
+            if (eraOverlap(q.era, docEra) === true) s += 1.5;
+            if (q.ctx && q.ctx.some((kw) => tc.includes(kw))) s += 3;
+            return s;
+          };
+          return [...new Set(ids)].sort((a2, b2) => score(b2) - score(a2) || a2 - b2);
+        };
+        const recU = (kind, alias, cands) => {
+          if ([...alias].length < 2 || uncertainSeen.has(alias)) return;
+          uncertainSeen.add(alias);
+          if (uncertain.length < 40000) uncertain.push({ w: doc.work.id, c: chI, p: pIdx, a: alias, k: kind, x: rankCands(cands) });
+          audit.uncertain++;
         };
         const ps = [];
         const spans = [];
@@ -758,14 +784,28 @@ function matchDoc(docs, persons, aliasMap) {
             const n1 = t[found.end] || '';
             const n2 = t[found.end + 1] || '';
             const n3 = t[found.end + 2] || '';
-            if (n1 !== '嗣' && (n2 === '嗣' || n3 === '嗣')) { audit.courtesySkipped++; i = found.end; continue; }
-            if (n1 === '嗣' && '子弟父孫兄'.includes(t[i - 1] || '')) { audit.courtesySkipped++; i = found.end; continue; }
+            if (n1 !== '嗣' && n1 !== '為' && (n2 === '嗣' || n3 === '嗣')) { audit.courtesySkipped++; recU('succ', found.alias, expandCand(found.ids, found.alias)); i = found.end; continue; }
+            if (n1 === '嗣' && '子弟父孫兄'.includes(t[i - 1] || '')) { audit.courtesySkipped++; recU('succ', found.alias, expandCand(found.ids, found.alias)); i = found.end; continue; }
           }
           // 「男子武仲」：泛稱「男子」之後的人名，非辭典中同名字號者
           if (i >= 2 && t[i - 1] === '子' && (t[i - 2] === '男' || t[i - 2] === '女')) { i = found.end; continue; }
-          // 「X字Y」：Y 是 X 的表字，歸屬於語法上的 X，而非辭典中同名的字號主人
+          // 「X字Y」：Y 是 X 的表字，歸屬於語法上的 X，而非辭典中同名的字號主人；
+          // 傳記句式「顏回，魯人，字子淵」字與主名隔以籍貫、身份（間隙 ≤4 實字），歸最近之已匹配者；
+          // 間隙含子/名/女等提示字時其人另有主體（「蔡邕之女名琰字文姬」），不得越歸
           if (t[i - 1] === '字' && found.alias.length >= 2) {
-            const ownerSpan = spans.find((sp) => sp.e === i - 1);
+            let ownerSpan = spans.find((sp) => sp.e === i - 1);
+            if (!ownerSpan) {
+              let nearest = null;
+              for (const sp of spans) {
+                if (sp.e < i - 1 && (nearest == null || sp.e > nearest.e)) nearest = sp;
+              }
+              if (nearest) {
+                const gap = t.slice(nearest.e, i - 1);
+                const gapOk = !/[子弟父孫兄母妻女名]/.test(gap) && gap.replace(/[，、。；：？！・\s「」『』〈〉（）]/gu, '').length <= 4;
+                // 最近者本身即此字號的主人（「生孔子，故名丘，字仲尼」）：字義當屬其人，不受間隙限制
+                if (gapOk || found.ids.includes(nearest.x)) ownerSpan = nearest;
+              }
+            }
             if (ownerSpan) {
               ps.push(ownerSpan.x);
               chCounts.set(ownerSpan.x, (chCounts.get(ownerSpan.x) || 0) + 1);
@@ -774,12 +814,12 @@ function matchDoc(docs, persons, aliasMap) {
               i = found.end;
               continue;
             }
-            if (t[i - 3] !== '名') { audit.courtesySkipped++; i = found.end; continue; }
+            if (t[i - 3] !== '名') { audit.courtesySkipped++; recU('court', found.alias, found.ids); i = found.end; continue; }
           }
           // 高風險字號（子輿已證實兼指士蒍、成帝之子子輿、匈奴右賢王等）：裸稱不配
-          if (COURTESY_STRICT.has(found.alias)) { audit.courtesySkipped++; i = found.end; continue; }
+          if (COURTESY_STRICT.has(found.alias)) { audit.courtesySkipped++; recU('court', found.alias, found.ids); i = found.end; continue; }
           // 「P子Y」「生Y」屬格語境：Y 是 P 之子，不得徑歸辭典中同名字號者
-          if ((t[i - 1] === '子' || t[i - 1] === '生') && GENITIVE_SKIP.has(found.alias)) { audit.courtesySkipped++; i = found.end; continue; }
+          if ((t[i - 1] === '子' || t[i - 1] === '生') && GENITIVE_SKIP.has(found.alias)) { audit.courtesySkipped++; recU('gen', found.alias, found.ids); i = found.end; continue; }
           let chosen = null;
           // 「其子子胥」一類：P 之子與辭典人物同氏者，認作該人物
           if (found.alias[0] === '子' && t[i - 1] === '子') {
@@ -787,7 +827,7 @@ function matchDoc(docs, persons, aliasMap) {
             if (ownerSpan) {
               const P = persons[ownerSpan.x];
               const hit = found.ids.find((ix) => persons[ix].n[0] === P.n[0] && ix !== ownerSpan.x);
-              if (hit == null) { audit.courtesySkipped++; i = found.end; continue; }
+              if (hit == null) { audit.courtesySkipped++; recU('gen', found.alias, found.ids); i = found.end; continue; }
               chosen = hit;
               audit.genitive++;
             }
@@ -889,6 +929,7 @@ function matchDoc(docs, persons, aliasMap) {
               if (chosen == null && luHint) chosen = pickBest(base);
               if (chosen == null) {
                 audit.dropped++;
+                recU('drop', found.alias, base);
                 if (audit.dropSamples.length < 80) audit.dropSamples.push(`${doc.work.id}|${ch.title}|${S}|${found.alias}|${t.slice(Math.max(0, i - 10), i + 12).replace(/\s+/g, '')}`);
                 i = found.end; continue;
               }
@@ -926,6 +967,7 @@ function matchDoc(docs, persons, aliasMap) {
               const q1 = persons[cand[0]];
               const gated1 = isBareTitle(found.alias) && q1.state && q1.state.length === 2 && !(q1.ctx && q1.ctx.some((kw) => tc.includes(kw))) && !tc.includes(q1.state);
               if (!gated1) chosen = cand[0];
+              else recU('gated', found.alias, cand);
             } else {
               chosen = pickBest(cand);
               // 篇內主導國名為最後依據（宋世家之「昭公卒」屬宋昭公）
@@ -935,6 +977,7 @@ function matchDoc(docs, persons, aliasMap) {
               }
               if (chosen == null) {
                 audit.dropped++;
+                recU('drop', found.alias, cand);
                 if (audit.dropSamples.length < 80) audit.dropSamples.push(`${doc.work.id}|${ch.title}|-|${found.alias}|${t.slice(Math.max(0, i - 10), i + 12).replace(/\s+/g, '')}`);
                 i = found.end; continue;
               }
@@ -968,6 +1011,7 @@ function matchDoc(docs, persons, aliasMap) {
     }
   }
   matchAudit = audit;
+  matchUncertain = uncertain;
   if (debug) fs.writeFileSync(path.join(os.tmpdir(), 'renwu_debug.jsonl'), debug.map((r) => r.join('\t')).join('\n'));
   return mentionTotals;
 }
@@ -1142,7 +1186,9 @@ function eraLabelFromDocs(p, idx) {
   return eraLabel({ era: w.era });
 }
 
-fs.rmSync(OUT, { recursive: true, force: true });
+// 原地清空子項而保留 OUT 本身：Windows 下該目錄可能被外殼作為工作目錄佔用，rmdir 會 EPERM
+fs.mkdirSync(OUT, { recursive: true });
+for (const entry of fs.readdirSync(OUT)) fs.rmSync(path.join(OUT, entry), { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'p'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'd'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 't'), { recursive: true });
@@ -1234,6 +1280,39 @@ function relSection(oldIdx, type) {
 
 const REL_SECTIONS = ['f', 'm', 'sp', 'c', 'sib', 't', 'st', 'g', 'lord', 'sub'];
 
+// ── 存疑：未能確定所指之稱謂，按名立目；逐段列原文與可能指向（僅供覆核，不入正文繫聯）──
+fs.mkdirSync(path.join(OUT, 'u'), { recursive: true });
+const uncRows = [];
+for (const row of matchUncertain || []) {
+  const cands = row.x.map((ix) => newId.get(ix)).filter((x) => x != null);
+  uncRows.push([row.w, row.c, row.p, cands, row.k, row.a]);
+}
+const uncByAlias = new Map();
+for (const row of uncRows) {
+  let list = uncByAlias.get(row[5]);
+  if (!list) { list = []; uncByAlias.set(row[5], list); }
+  list.push(row);
+}
+const uncEntries = [...uncByAlias.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'zh'));
+for (const [, list] of uncEntries) {
+  list.sort((x, y) => docIndex.get(x[0]) - docIndex.get(y[0]) || x[1] - y[1] || x[2] - y[2]);
+}
+const uncIndex = [];
+const uncByNew = new Map(); // newId → rows（供人物條目「存疑」欄目）
+uncEntries.forEach(([name, list], uid) => {
+  uncIndex.push([uid, name, list.length]);
+  fs.writeFileSync(path.join(OUT, 'u', `${uid}.json`), JSON.stringify({ n: name, r: list }));
+  for (const row of list) {
+    for (const cid of row[3]) {
+      let arr = uncByNew.get(cid);
+      if (!arr) { arr = []; uncByNew.set(cid, arr); }
+      arr.push(row);
+    }
+  }
+});
+fs.writeFileSync(path.join(OUT, 'uncertain.json'), JSON.stringify({ v: 1, total: uncRows.length, u: uncIndex }));
+console.log(`uncertain: ${uncRows.length} mentions, ${uncEntries.length} names`);
+
 const searchRows = [];
 let totalMentions = 0;
 kept.forEach((oldIdx) => {
@@ -1282,6 +1361,8 @@ kept.forEach((oldIdx) => {
   if (Object.keys(rel).length) detail.rel = rel;
   const co = (coByOld.get(oldIdx) || []).filter((e) => e[2] >= 2).sort((x, y) => y[2] - x[2]).slice(0, 24);
   if (co.length) detail.co = co;
+  const q = uncByNew.get(id);
+  if (q?.length) detail.q = q;
   fs.writeFileSync(path.join(OUT, 'p', `${id}.json`), JSON.stringify(detail));
 });
 
@@ -1320,6 +1401,8 @@ const stats = {
   mentions: totalMentions,
   docs: metaDocs.length,
   chars: metaDocs.reduce((s, d) => s + d.chars, 0),
+  uncertain: uncRows.length,
+  uncertainNames: uncEntries.length,
   builtAt: new Date().toISOString(),
 };
 fs.writeFileSync(

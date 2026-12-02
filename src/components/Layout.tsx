@@ -13,7 +13,8 @@ function ToolSearch({ onClose }: { onClose: () => void }) {
   useEffect(() => inputRef.current?.focus(), []);
 
   const open = (path: string) => {
-    navigate(path);
+    if (/^https?:/.test(path)) window.location.href = path;
+    else navigate(path);
     onClose();
   };
 
@@ -104,7 +105,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Plaque compact />
             <div><strong>Wenxuan Xu's<br />Yojigen Poketto</strong><p>把日常小事，收進四次元口袋。</p></div>
           </div>
-          <div><h2>工具</h2><Link to="/tools/chinese-converter">繁簡轉換</Link><Link to="/tools/markdown-editor">Markdown 編輯</Link><Link to="/tools/chinese-composer">中文拼字</Link></div>
+          <div><h2>工具</h2><Link to="/tools/chinese-converter">繁簡轉換</Link><Link to="/tools/markdown-editor">Markdown 編輯</Link><a href="https://character.wenxuanxu.uk">中文拼字</a></div>
           <div><h2>連結</h2><a href="https://www.wenxuanxu.uk/">Wenxuan Xu</a><a href="https://www.wenxuanxu.uk/blog/">Blog</a><a href="https://www.wenxuanxu.uk/resources/">Online Resources</a></div>
           <div><h2>原則</h2><span>無需登入</span><span>本機處理</span><span>自由使用</span></div>
         </div>

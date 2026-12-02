@@ -2,10 +2,14 @@ export interface RenwuStats {
   persons: number;
   curated: number;
   mined: number;
+  wiki?: number;
+  dated?: number;
   passages: number;
   mentions: number;
   docs: number;
   chars: number;
+  uncertain?: number;
+  uncertainNames?: number;
   builtAt: string;
 }
 
@@ -25,7 +29,27 @@ export interface RenwuMeta {
   docs: RenwuDocMeta[];
 }
 
-export type PersonRow = [number, string, string, string, number, number, string];
+// [id, 名, 別名, 時代, 文獻數, 段數, 來源, 生年, 卒年, 職業, 身份類, 維基標題, 簡介]
+export type PersonRow = [
+  number,
+  string,
+  string,
+  string,
+  number,
+  number,
+  string,
+  number | null,
+  number | null,
+  string,
+  string,
+  string | null,
+  string,
+];
+
+export type RelType = 'f' | 'm' | 'sp' | 'c' | 'sib' | 'g' | 't' | 'st' | 'lord' | 'sub';
+
+// [pid | null, 名, 見證次數(0=僅維基), zhwiki 標題, wikidata QID]
+export type RelEntry = [number | null, string, number, string | null, string | null];
 
 export interface PersonDetail {
   i: number;
@@ -36,6 +60,15 @@ export interface PersonDetail {
   dc: number;
   pc: number;
   r: Record<string, Record<string, number>>;
+  b?: number;
+  d?: number;
+  g?: string;
+  w?: string;
+  oc?: string[];
+  tg?: string[];
+  rel?: Partial<Record<RelType, RelEntry[]>>;
+  co?: Array<[number, string, number]>;
+  q?: UncertainRow[];
 }
 
 export interface RenwuDocPersons {
@@ -47,6 +80,22 @@ export interface RenwuDocPersons {
 export interface RenwuChapter {
   t: string;
   p: Array<[string, number[]]>;
+}
+
+export type UncertainKind = 'succ' | 'court' | 'gen' | 'gated' | 'drop';
+
+// [文獻, 章序, 段序, 可能指向人物 ids, 存疑類型, 稱謂原文]
+export type UncertainRow = [string, number, number, number[], UncertainKind, string];
+
+export interface UncertainIndex {
+  v: number;
+  total: number;
+  u: Array<[number, string, number]>;
+}
+
+export interface UncertainEntry {
+  n: string;
+  r: UncertainRow[];
 }
 
 const base = `${import.meta.env.BASE_URL}data/renwu/`;
@@ -122,7 +171,52 @@ export function loadRenwuChapter(docId: string, index: number): Promise<RenwuCha
   return promise;
 }
 
+let uncertainIndexPromise: Promise<UncertainIndex> | null = null;
+const uncertainCache = new Map<number, Promise<UncertainEntry>>();
+
+export function loadRenwuUncertainIndex(): Promise<UncertainIndex> {
+  if (!uncertainIndexPromise) {
+    uncertainIndexPromise = fetchJson<UncertainIndex>(`${base}uncertain.json`).catch((error) => {
+      uncertainIndexPromise = null;
+      throw error;
+    });
+  }
+  return uncertainIndexPromise;
+}
+
+export function loadRenwuUncertain(uid: number): Promise<UncertainEntry> {
+  let promise = uncertainCache.get(uid);
+  if (!promise) {
+    promise = fetchJson<UncertainEntry>(`${base}u/${uid}.json`).catch((error) => {
+      uncertainCache.delete(uid);
+      throw error;
+    });
+    uncertainCache.set(uid, promise);
+  }
+  return promise;
+}
+
 export function formatNum(n: number): string {
   if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')} 萬`;
   return String(n);
+}
+
+export function formatYear(y: number | null | undefined): string {
+  if (y == null) return '';
+  return y < 0 ? `前${-y}` : `公元${y}`;
+}
+
+export function formatLife(b?: number | null, d?: number | null): string {
+  if (b != null && d != null) return `${formatYear(b)}—${formatYear(d)}`;
+  if (b != null) return `${formatYear(b)}生`;
+  if (d != null) return `${formatYear(d)}卒`;
+  return '';
+}
+
+export function wikiUrl(title: string): string {
+  return `https://zh.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+}
+
+export function wikidataUrl(qid: string): string {
+  return `https://www.wikidata.org/wiki/${qid}`;
 }
