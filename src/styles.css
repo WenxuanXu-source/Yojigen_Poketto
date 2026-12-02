@@ -730,3 +730,20 @@ a.renwu-rel-chip:hover { border-color: var(--line-strong); background: var(--acc
   .renwu-person-counts { flex-direction: row; align-items: baseline; gap: .4rem; }
   .renwu-docblock__meta { display: none; }
 }
+
+/* ── 先秦兩漢歷史地名庫 ── */
+.diming-types { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .3rem; }
+.diming-rec { margin-top: .55rem; padding: .8rem 1rem; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--elevated) 76%, transparent); }
+.diming-rec__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; color: var(--muted); font-size: .68rem; letter-spacing: .04em; }
+.diming-era { color: var(--accent-2); font-size: .62rem; font-style: normal; letter-spacing: .12em; }
+.diming-rec p { margin: .5rem 0 0; color: var(--text); font-size: .84rem; line-height: 1.95; text-align: justify; }
+.diming-rec .diming-rec__alt { color: var(--muted); font-size: .74rem; }
+.diming-counties { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .6rem; }
+.diming-county { display: inline-flex; align-items: baseline; gap: .3rem; padding: .1rem .45rem; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font-size: .72rem; line-height: 1.7; text-decoration: none; }
+a.diming-county:hover { border-color: var(--line-strong); background: var(--accent-soft); color: var(--accent-2); }
+.diming-county em { color: var(--faint); font-size: .56rem; font-style: normal; }
+.diming-jun-link { color: var(--accent-2); text-decoration: underline dotted; text-underline-offset: .2em; }
+.diming-jun-link:hover { color: var(--emphasis); }
+.diming-quote { margin-top: .5rem; padding: .65rem .95rem; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2) 55%, transparent); }
+.diming-quote__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; color: var(--faint); font-size: .62rem; letter-spacing: .06em; }
+.diming-quote p { margin: .4rem 0 0; color: var(--text); font-size: .88rem; line-height: 2; text-align: justify; }

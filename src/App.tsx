@@ -14,6 +14,8 @@ const RenwuIndex = lazy(() => import('./pages/tools/RenwuIndex'));
 const RenwuPerson = lazy(() => import('./pages/tools/RenwuPerson'));
 const RenwuDoc = lazy(() => import('./pages/tools/RenwuDoc'));
 const RenwuUncertain = lazy(() => import('./pages/tools/RenwuUncertain'));
+const DimingIndex = lazy(() => import('./pages/tools/DimingIndex'));
+const DimingPlace = lazy(() => import('./pages/tools/DimingPlace'));
 
 function ExternalRedirect({ url }: { url: string }) {
   useEffect(() => {
@@ -40,6 +42,8 @@ export default function App() {
           <Route path="/tools/renwu/p/:id" element={<RenwuPerson />} />
           <Route path="/tools/renwu/d/:docId" element={<RenwuDoc />} />
           <Route path="/tools/renwu/u/:uid" element={<RenwuUncertain />} />
+          <Route path="/tools/diming" element={<DimingIndex />} />
+          <Route path="/tools/diming/g/:id" element={<DimingPlace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
