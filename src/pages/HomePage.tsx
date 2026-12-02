@@ -22,7 +22,7 @@ export default function HomePage() {
           <p className="hero__owner">Wenxuan Xu's</p>
           <h1>Yojigen<br /><em>Poketto.</em></h1>
           <p className="hero__japanese" lang="ja">徐文軒の四次元ポケット</p>
-          <p className="hero__intro">九件順手的小工具，收在一隻沒有邊界的口袋。<br />不必登入，不被打擾，取用之後，繼續前行。</p>
+          <p className="hero__intro">十件順手的小工具，收在一隻沒有邊界的口袋。<br />不必登入，不被打擾，取用之後，繼續前行。</p>
           <div className="hero__actions">
             <a className="button button--primary" href="#tools">打開口袋 <ArrowDown size={15} /></a>
             <span className="privacy-note"><LockKeyhole size={14} /> 檔案與文字不上傳</span>
