@@ -59,6 +59,37 @@ function s2t(text) {
   }
   return out.join('');
 }
+// 底本簡繁判定：古典語料多為繁體，對繁體文本再跑簡→繁會製造 干→幹、里→裏、范→範、台→臺 等污染
+const SIMP_PROBE = /[为这说国将时会个们对开关见东车马鸟鱼龙风飞习亲爱军农产众从优伤体价请读论议让认识语谢证评词译试诗课谁调谈败货质贵费资赛赞边过还进远运达迁选适递]/g;
+const isTradText = (text) => {
+  const s = text.length > 30000 ? text.slice(0, 30000) : text;
+  const m = s.match(SIMP_PROBE);
+  const min = s.length < 8000 ? 1 : 5;
+  return !m || m.length < min;
+};
+const gbOnly = (text) => {
+  if (!text) return text;
+  let o = '';
+  for (const ch of text) o += GB_NORM[ch] || ch;
+  return o;
+};
+// 簡體/混合底本顯示用：詞組優先；單字歧義（里干台范筑余谷云…本身即繁體）保留原字，避免 里→裏、干→幹 之誤
+function s2tText(text) {
+  if (!text) return text;
+  const { trie, chars } = oc();
+  const out = [];
+  let i = 0;
+  while (i < text.length) {
+    let d = trie, j = i, best = null;
+    while (j < text.length && d.has(text[j])) {
+      d = d.get(text[j]); j++;
+      if (d.has('')) best = [j, d.get('')];
+    }
+    if (best && best[0] > i + 1) { out.push(best[1]); i = best[0]; }
+    else { const ch = text[i]; const c0 = NAME_KEEP.has(ch) ? ch : (chars.get(ch) || ch); out.push(GB_NORM[c0] || c0); i++; }
+  }
+  return out.join('');
+}
 
 // 異體字歸一（與 renwu 一致）＋地名用常見異寫
 const VAR_MAP = new Map(Object.entries({
@@ -75,7 +106,9 @@ const normName = (s) => {
     .replaceAll('邾婁', '邾')
     .replaceAll('淳於', '淳于')
     .replaceAll('西於', '西于')
+    .replaceAll('於鄉', '于鄉')
     .replaceAll('於離', '于離')
+    .replaceAll('盱台', '盱眙')
     .replaceAll('於朁', '於潛');
 };
 const PUA_RE = /[\ue000-\uf8ff]/g;
@@ -147,6 +180,18 @@ const TEXT_LACUNA = {
   安平國: '志云十三城而諸本僅列十二縣名，蓋原書闕一',
 };
 
+let CONV = s2t; // 當前底本的轉換器：繁體底本只做 GB 歸一，簡體底本才走簡→繁
+let CONV_SIMP = false;
+// 簡體郡國志底本的過度轉換訂正（s2t 首候選誤升：里→裏、范→範、云→雲…）
+const repairSimp = (s) => s
+  .replace(/裏/g, '里')
+  .replace(/範/g, '范')
+  .replace(/築陽/g, '筑陽')
+  .replace(/上殷臺/g, '上殷台')
+  .replace(/子幹/g, '子干').replace(/幹吉/g, '干吉').replace(/幹寶/g, '干寶')
+  .replace(/蘭幹/g, '蘭干').replace(/發幹/g, '發干')
+  .replace(/(揖|傳|詩|記|圖|書|語|譜|論|說|頌|讚)雲/g, '$1云')
+  .replace(/雲(?=[「『：:，。；])/g, '云');
 function parseXuHanZhi() {
   const junList = [];
   const zhouStats = [];
@@ -156,6 +201,8 @@ function parseXuHanZhi() {
   for (const c of XHZ_CHAPTERS) {
     const file = path.join(CORPUS, 'base/houhanshu', `${c}.txt`);
     const text = prepWikitext(fs.readFileSync(file, 'utf8'));
+    CONV_SIMP = !isTradText(text);
+    CONV = CONV_SIMP ? s2t : gbOnly;
     // 卷首州郡目錄行（如「汉中　巴郡　…—益州」），用於校正 ◎ 式郡名
     const expected = [];
     for (const ln of text.split('\n')) {
@@ -175,7 +222,7 @@ function parseXuHanZhi() {
       // 州統計行：右X州刺史部／校尉部，郡…N，縣…M
       const mZS = /^右(.{1,5}?)(?:刺[史吏]部|校尉部)[，,]\s*郡[、，,]?[国國]?[^\d一二三四五六七八九十百]*([一二三四五六七八九十百\d]+)[^。]*?[县縣][^\d一二三四五六七八九十百]*([一二三四五六七八九十百\d]+)/.exec(line);
       if (mZS) {
-        const zs = { zhou: s2t(mZS[1]), jun: cnNum(mZS[2]), xian: cnNum(mZS[3]) };
+        const zs = { zhou: CONV(mZS[1]), jun: cnNum(mZS[2]), xian: cnNum(mZS[3]) };
         zhouStats.push(zs);
         // 回溯：自上個統計行以来的郡都歸本州
         for (let k = zhouMark; k < junList.length; k++) junList[k].zhou = zs.zhou;
@@ -187,8 +234,8 @@ function parseXuHanZhi() {
       if (mH) {
         const name = mH[2];
         if (/^(?:史論|序|贊|評|目録|目錄|凡例)$/.test(name)) continue;
-        if (mH[1].length === 2 && STATE_HEADING.test(name)) { curZhou = s2t(name); continue; } // == 司隸 == / == 交州 ==
-        cur = { nameRaw: name, note: '', counties: [], zhou: curZhou };
+        if (mH[1].length === 2 && STATE_HEADING.test(name)) { curZhou = CONV(name); continue; } // == 司隸 == / == 交州 ==
+        cur = { nameRaw: name, note: '', counties: [], zhou: curZhou, convSimp: CONV_SIMP };
         junList.push(cur);
         continue;
       }
@@ -207,10 +254,10 @@ function parseXuHanZhi() {
             const mR = /^[\p{Script=Han}]{1,8}?(秦|置|故|本|武|高|明|順|和|安|世|建|因)/u.exec(body);
             note = mR ? body.slice(mR.index + mR[1].length) : body;
           }
-          curZhou = s2t(exp.zhou);
+          curZhou = CONV(exp.zhou);
         }
         if (!name) continue;
-        cur = { nameRaw: name, note: note.replace(/\u0002([^\u0003]*)\u0003/g, ''), counties: [], zhou: curZhou };
+        cur = { nameRaw: name, note: note.replace(/\u0002([^\u0003]*)\u0003/g, ''), counties: [], zhou: curZhou, convSimp: CONV_SIMP };
         junList.push(cur);
         continue;
       }
@@ -257,11 +304,11 @@ const RENAME_RES = [
   /(?:後|魏|晉)改(?:曰|為)([^\s，。；]{1,6})/g,
 ];
 
-function splitCounty(c) {
-  const full = s2t(c.nameRaw).replace(/\s+/g, '');
+function splitCounty(c, cf) {
+  const full = cf(c.nameRaw).replace(/\s+/g, '');
   const kind = /道$/.test(full) ? '道' : /侯國$/.test(full) ? '侯國' : /邑$/.test(full) ? '邑' : '縣';
   const name = full.replace(/(?:侯國|邑)$/, '');
-  const note = s2t(c.note || '');
+  const note = cf(c.note || '');
   const sub = [];
   let m;
   const re = new RegExp(SUBPLACE_RE.source, 'g');
@@ -274,7 +321,7 @@ function splitCounty(c) {
     const re3 = new RegExp(r.source, 'g');
     while ((m = re3.exec(note))) ren.push(m[1]);
   }
-  return { name, kind, note, sub, old, ren, quotes: (c.quotes || []).map(s2t) };
+  return { name, kind, note, sub, old, ren, quotes: (c.quotes || []).map(cf) };
 }
 
 const CN_DIGIT = { 〇: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -290,6 +337,10 @@ const FOLD_MATCH = (s) => s
   .replace(/襃/g, '褒').replace(/厈/g, '斥').replace(/脩/g, '修').replace(/柗/g, '松')
   .replace(/崈/g, '崇').replace(/椉/g, '乘').replace(/鹹/g, '咸')
   .replace(/牁/g, '柯').replace(/呉/g, '吳')
+  .replace(/裏/g, '里').replace(/幹/g, '干').replace(/鬱/g, '郁').replace(/闢/g, '辟')
+  .replace(/臺/g, '台').replace(/範/g, '范').replace(/築/g, '筑').replace(/餘/g, '余')
+  .replace(/櫃/g, '柜').replace(/穀/g, '谷').replace(/雲/g, '云').replace(/豐/g, '丰')
+  .replace(/寧/g, '宁').replace(/鬆/g, '松').replace(/迴/g, '回').replace(/捲/g, '卷')
   .replace(/閒/g, '間');
 // 028（維基文庫）縣名訛字訂正（皆同長替換），以點校本字形為準
 const HAN_NAME_FIX = {
@@ -339,18 +390,35 @@ function cnNum(s) {
   return total + cur;
 }
 
+// 續漢志底本的過度轉換／亂碼訂正（以點校本與傳世寫法為準）
+const HOU_NAME_FIX = { 봹裏: '羑里', 봹里: '羑里', 봥: '祊', 巨裏: '巨里', 巨里: '巨里', 棘裏: '棘里', 棘里: '棘里', 瓜裏: '瓜里', 瓜里: '瓜里', 盱臺: '盱眙' };
+const HOU_NOTE_FIX = [['봹裏', '羑里'], ['봹里', '羑里'], ['봥', '祊'], ['蘧丘裏', '蘧丘里'], ['巨裏', '巨里'], ['築陽', '筑陽'], ['上殷臺', '上殷台']];
+function fixHouhanPlace(c) {
+  if (HOU_NAME_FIX[c.name]) c.name = HOU_NAME_FIX[c.name];
+  for (const s of c.sub) if (HOU_NAME_FIX[s.name]) s.name = HOU_NAME_FIX[s.name];
+  for (const [a, b] of HOU_NOTE_FIX) {
+    c.note = c.note.split(a).join(b);
+    c.quotes = c.quotes.map((q) => q.split(a).join(b));
+    c.sub = c.sub.map((s) => ({ ...s, name: s.name.split(a).join(b) }));
+  }
+  return c;
+}
 function cmdGaz() {
   fs.mkdirSync(DERIVED, { recursive: true });
   const { junList, zhouStats } = parseXuHanZhi();
-  const jun = junList.map((j) => ({
-    name: s2t(j.nameRaw).replace(/\s+/g, ''),
-    zhou: j.zhou,
-    note: s2t(j.note || ''),
-    counties: j.counties
-      .filter((c) => c.nameRaw && c.nameRaw.length <= 8)
-      .map(splitCounty)
-      .filter((c) => c.name && /^[\p{Script=Han}〓]{1,8}$/u.test(c.name)),
-  }));
+  const jun = junList.map((j) => {
+    const cf = j.convSimp ? (s) => repairSimp(s2t(s)) : gbOnly;
+    return {
+      name: cf(j.nameRaw).replace(/\s+/g, ''),
+      zhou: j.zhou,
+      note: cf(j.note || ''),
+      counties: j.counties
+        .filter((c) => c.nameRaw && c.nameRaw.length <= 8)
+        .map((c) => splitCounty(c, cf))
+        .map(fixHouhanPlace)
+        .filter((c) => c.name && /^[\p{Script=Han}〓]{1,8}$/u.test(c.name)),
+    };
+  });
   const stats = {
     jun: jun.length,
     counties: jun.reduce((a, j) => a + j.counties.length, 0),
@@ -380,7 +448,7 @@ function cmdGaz() {
   if (zhouStats.length) {
     console.log('州統計核對：');
     for (const zs of zhouStats) {
-      const zj = jun.filter((j) => s2t(j.zhou) === zs.zhou || j.zhou === zs.zhou);
+      const zj = jun.filter((j) => j.zhou === zs.zhou || FOLD_MATCH(j.zhou) === FOLD_MATCH(zs.zhou));
       const xian = zj.reduce((a, j) => a + j.counties.length, 0);
       const mark = zj.length === zs.jun && xian === zs.xian ? '✓' : '✗';
       const lacNote = zj.some((j) => TEXT_LACUNA[j.name]) && xian < zs.xian ? ' △含原書闕文' : '';
@@ -548,7 +616,7 @@ function cmdGazHan() {
     jun.push({
       name: normName(meta1.nameRaw),
       zhou: zhouOf.get(key) || '',
-      note: s2t(meta1.note || ''),
+      note: repairSimp(s2t(meta1.note || '')),
       counties,
       xianCount: meta1.xianCount,
       anchoredN: anchors.filter(Boolean).length,
@@ -601,6 +669,9 @@ const MINE_STOP = new Set('天下 中國 四海 諸侯 九州 京師 中原 山�
 const MINE_BAD_CHAR = /[反音讀曰云雲者其之乎也而則乃皆所不無亦復疑當與建爾矣焉為爲故古今將伐雖軍篇卷傳註疏謂若何誰此是有界接裏里逕徑磧治尉屬縣郡一二三四五六七八九十百千萬度司本又作在跨岸祖墓出徳呉切屋按奴言莽時]/;
 const MINE_BAD_LEAD = /^[故古不亦其與建爾而則乃皆所有無曰云雲以於為爲復今將此是若如自至]/;
 const MINE_STRIP = /^(?:索隱|隱|正義|集解|案|又|地理志|漢書地理志|晏子書|本又作|一作|作)/;
+// 簡體底本經 s2t 後在注疏地名上的過度轉換（干遂≠幹遂、范魁≠範魁、筑陽≠築陽…）
+const NAME_DOWN = { 裏: '里', 幹: '干', 築: '筑', 闢: '辟', 範: '范' };
+const downName = (s) => { let o = ''; for (const ch of s) o += NAME_DOWN[ch] || ch; return o; };
 function stripMinePrefix(name) {
   let prev;
   do {
@@ -630,13 +701,13 @@ function cmdMining() {
     const fp = path.join(CORPUS, 'daizhige', file);
     if (!fs.existsSync(fp)) { console.log('mining skip', work); continue; }
     const raw = fs.readFileSync(fp, 'utf8').replace(/【[^】]{0,12}】/g, '');
-    const text = s2t(raw);
+    const text = isTradText(raw) ? gbOnly(raw) : s2tText(raw);
     let hits = 0;
     for (const { re, kind } of MINE_RES) {
       const r = new RegExp(re.source, 'gu');
       let m;
       while ((m = r.exec(text))) {
-        let name = stripMinePrefix(normName(m[1]).replace(/[矣也者乎焉]+$/, ''));
+        let name = stripMinePrefix(downName(normName(m[1])).replace(/[矣也者乎焉]+$/, ''));
         if (/正[東南西北]$/.test(name)) continue;
         let type;
         if (kind === 'type') type = MINE_TYPE[m[2]] || '地';
@@ -651,7 +722,9 @@ function cmdMining() {
         const key = `${name}\u0001${type}`;
         let e = byName.get(key);
         if (!e) {
-          e = { n: name, t: type, w: work, q: mineSentenceAt(text, m.index), c: 0 };
+          let q = mineSentenceAt(text, m.index);
+          if (name !== m[1] && q.includes(m[1])) q = q.split(m[1]).join(name);
+          e = { n: name, t: type, w: work, q, c: 0 };
           byName.set(key, e);
           entries.push(e);
         }
@@ -689,13 +762,17 @@ const SCAN_WORKS = [
 ];
 // scan 用 1:1 映射（保證索引對齊）：僅採用單字對應
 let _s2tCharMap = null;
-function s2tChar(text) {
-  if (!text) return text;
+function ensureS2tCharMap() {
   if (!_s2tCharMap) {
     const { chars } = oc();
     _s2tCharMap = new Map();
     for (const [k, v] of chars) if (v.length === 1 && k !== v) _s2tCharMap.set(k, v);
   }
+  return _s2tCharMap;
+}
+function s2tChar(text) {
+  if (!text) return text;
+  ensureS2tCharMap();
   let out = '';
   for (const ch of text) {
     const c0 = _s2tCharMap.get(ch) || ch;
@@ -703,6 +780,22 @@ function s2tChar(text) {
   }
   return out;
 }
+// 地名用簡→繁：這些字本身即是標準繁體，OpenCC 首選（于→於、里→裏、干→幹…）會誤改地名
+const NAME_KEEP = new Set('于里干郁辟台范筑余柜咸谷云丰宁松回卷');
+function s2tName(text) {
+  if (!text) return text;
+  ensureS2tCharMap();
+  let out = '';
+  for (const ch of text) {
+    const c0 = NAME_KEEP.has(ch) ? ch : (_s2tCharMap.get(ch) || ch);
+    out += GB_NORM[c0] || c0;
+  }
+  return out;
+}
+const normPlace = (name) => {
+  const n = normName(s2tName(name));
+  return n && /^[\p{Script=Han}〇]+$/u.test(n) ? n : '';
+};
 function cleanScanText(raw) {
   let t = raw.replace(/\r\n?/g, '\n');
   t = t.replace(/<!--[\s\S]*?-->/g, '');
@@ -732,7 +825,10 @@ function cleanScanText(raw) {
 function scanChapterLabel(raw, idx) {
   const m = /^\s*\|\s*section\s*=\s*(.+)$/m.exec(raw);
   if (m) {
-    let s = m[1].replace(/\{\{[^{}]*\}\}/g, '').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1').trim();
+    let s = m[1]
+      .replace(/<ref[^>]*\/>/g, '').replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, '')
+      .replace(/\{\{[^{}]*\}\}/g, '').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1')
+      .split('|')[0].trim();
     if (s) return s;
   }
   return `卷${idx + 1}`;
@@ -742,11 +838,21 @@ function buildRegistry() {
   const { jun: houhanJun } = JSON.parse(fs.readFileSync(path.join(DERIVED, 'gaz_houhan.json'), 'utf8'));
   const mined = JSON.parse(fs.readFileSync(path.join(DERIVED, 'mining_places.json'), 'utf8')).entries;
   const reg = new Map(); // name(norm) -> {types:Set}
+  const foldMap = new Map(); // 折叠名 -> 規範名（null = 歧義）
+  const DEAD = { types: new Set() }; // 被 Han 守衛拒絕的名字：吞掉不進注冊表
   const add = (name) => {
-    const n = normName(s2tChar(name));
-    if (!n) return;
+    let n = normPlace(name);
+    if (!n) return DEAD;
+    const f = FOLD_MATCH(n);
+    const owner = foldMap.get(f);
+    if (!reg.has(n) && owner) n = owner;
     let e = reg.get(n);
-    if (!e) { e = { types: new Set() }; reg.set(n, e); }
+    if (!e) {
+      e = { types: new Set() };
+      reg.set(n, e);
+      if (!foldMap.has(f)) foldMap.set(f, n);
+      else if (foldMap.get(f) !== n) foldMap.set(f, null);
+    }
     return e;
   };
   for (const j of hanJun) add(j.name).types.add('郡');
@@ -810,19 +916,21 @@ function cmdScan() {
       const raw = fs.readFileSync(path.join(dir, files[fi]), 'utf8');
       const cleaned = cleanScanText(raw);
       if (!cleaned.trim()) continue;
-      const D = normName(s2tChar(cleaned));
-      chapters.push({ w: wname, h: scanChapterLabel(raw, fi), D, S: FOLD_MATCH(D) });
+      const conv = isTradText(cleaned) ? gbOnly : s2tText;
+      const D = normName(conv(cleaned));
+      chapters.push({ w: wname, h: s2tText(scanChapterLabel(raw, fi)).replace(/'{2,}/g, ''), D, S: FOLD_MATCH(D) });
     }
   }
   // 2) 併入註冊表（buildRegistry 已含人工校定先秦要邑）
   const reg = buildRegistry();
   const names = [...reg.keys()].filter((n) => n.length <= 6);
   names.sort((a, b) => b.length - a.length);
+  const foldOf = new Map(names.map((n) => [n, FOLD_MATCH(n)]));
   const firstChar = new Map();
   for (const n of names) {
-    const f = FOLD_MATCH(n)[0];
-    if (!firstChar.has(f)) firstChar.set(f, []);
-    firstChar.get(f).push(n);
+    const nf = foldOf.get(n);
+    if (!firstChar.has(nf[0])) firstChar.set(nf[0], []);
+    firstChar.get(nf[0]).push([n, nf]);
   }
   // 4) 落點匹配
   const out = {};
@@ -838,9 +946,9 @@ function cmdScan() {
     for (let i = 0; i < S.length; i++) {
       const bucket = firstChar.get(S[i]);
       if (!bucket) continue;
-      for (const nm of bucket) {
-        if (!S.startsWith(nm, i)) continue;
-        const len = nm.length;
+      for (const [nm, nf] of bucket) {
+        if (!S.startsWith(nf, i)) continue;
+        const len = nf.length;
         const next = S[i + len] ?? '，';
         const prev = i > 0 ? S[i - 1] : '，';
         let ok;
@@ -854,6 +962,10 @@ function cmdScan() {
         for (let k = 0; k < 120 && b < S.length && !/[。！？；\n]/.test(S[b]); k++) b++;
         let sent = D.slice(a, b).replace(/\s+/g, '').trim();
         if (sent.length > 160) sent = D.slice(Math.max(a, i - 40), Math.min(D.length, i + len + 80)).replace(/\s+/g, '').trim();
+        if (len > 1) {
+          const tf = s2tChar(nm);
+          if (tf !== nm) sent = sent.split(tf).join(nm);
+        }
         if (!sent) continue;
         if (!out[nm]) out[nm] = [];
         if (out[nm].some((q) => q.t === sent)) break;
@@ -886,12 +998,30 @@ function cmdEmit() {
     .replace(/[一二三四五六七八九十百\d]+城[，。]?/g, '')
     .replace(/^[，。]+|[，。]+$/g, '');
   const ents = new Map();
+  const foldOwner = new Map(); // 折叠名 -> 實體名（null = 歧義）
   const get = (name) => {
-    const n = normName(s2tChar(name));
+    const n = normPlace(name);
     if (!n) return null;
     let e = ents.get(n);
-    if (!e) { e = { name: n, types: new Set(), recs: [], aliases: new Set(), quotes: [], mined: [] }; ents.set(n, e); }
+    if (!e) {
+      const owner = foldOwner.get(FOLD_MATCH(n));
+      if (owner && ents.has(owner)) e = ents.get(owner);
+    }
+    if (!e) {
+      e = { name: n, types: new Set(), recs: [], aliases: new Set(), quotes: [], mined: [] };
+      ents.set(n, e);
+      const f = FOLD_MATCH(n);
+      if (!foldOwner.has(f)) foldOwner.set(f, n);
+      else if (foldOwner.get(f) !== n) foldOwner.set(f, null);
+    }
     return e;
+  };
+  const resolveName = (name) => {
+    const n = normPlace(name);
+    if (!n) return '';
+    if (ents.has(n)) return n;
+    const owner = foldOwner.get(FOLD_MATCH(n));
+    return owner || n;
   };
   for (const [n, t, note] of CURATED_PLACES) {
     const e = get(n);
@@ -912,21 +1042,21 @@ function cmdEmit() {
     if (!e) continue;
     e.types.add('郡');
     if (jn !== orig) e.aliases.add(orig);
-    if (normName(s2tChar(j.name)) !== s2tChar(j.name)) e.aliases.add(s2tChar(j.name));
-    e.recs.push({ era: '前漢', lvl: '郡', jun: orig, zhou: j.zhou || '', note: cleanJunNote(j.note || ''), counties: j.counties.map((c) => ({ n: normName(c.name), k: c.kind, mang: c.mang || '' })) });
+    { const jt = s2tName(j.name); if (normName(jt) !== jt) e.aliases.add(jt); }
+    e.recs.push({ era: '前漢', lvl: '郡', jun: orig, zhou: j.zhou || '', note: cleanJunNote(j.note || ''), counties: j.counties.map((c) => ({ n: normPlace(c.name), k: c.kind, mang: c.mang || '' })) });
     for (const c of j.counties) {
       const ce = get(c.name);
       if (!ce) continue;
       ce.types.add(c.kind);
       ce.recs.push({ era: '前漢', lvl: c.kind, jun: normName(j.name), zhou: j.zhou || '', note: c.note || '', mang: c.mang || '', ren: c.ren || '', old: c.old || '' });
-      if (normName(s2tChar(c.name)) !== s2tChar(c.name)) ce.aliases.add(s2tChar(c.name));
+      { const ct = s2tName(c.name); if (normName(ct) !== ct) ce.aliases.add(ct); }
       if (c.mang) ce.aliases.add(c.mang);
       if (c.ren) ce.aliases.add(c.ren);
       for (const s of c.sub || []) {
         const se = get(s.name);
         if (!se) continue;
         se.types.add(s.type);
-        se.recs.push({ era: '前漢', lvl: s.type, jun: normName(j.name), parent: normName(c.name), zhou: j.zhou || '', note: '' });
+        se.recs.push({ era: '前漢', lvl: s.type, jun: normName(j.name), parent: normPlace(c.name), zhou: j.zhou || '', note: '' });
       }
     }
   }
@@ -937,20 +1067,20 @@ function cmdEmit() {
     if (!e) continue;
     e.types.add('郡');
     if (jn !== orig) e.aliases.add(orig);
-    if (normName(s2tChar(j.name)) !== s2tChar(j.name)) e.aliases.add(s2tChar(j.name));
-    e.recs.push({ era: '後漢', lvl: '郡', jun: orig, zhou: j.zhou || '', note: cleanJunNote(j.note || ''), counties: j.counties.map((c) => ({ n: normName(c.name), k: c.kind, mang: '' })) });
+    { const jt = s2tName(j.name); if (normName(jt) !== jt) e.aliases.add(jt); }
+    e.recs.push({ era: '後漢', lvl: '郡', jun: orig, zhou: j.zhou || '', note: cleanJunNote(j.note || ''), counties: j.counties.map((c) => ({ n: normPlace(c.name), k: c.kind, mang: '' })) });
     for (const c of j.counties) {
       const ce = get(c.name);
       if (!ce) continue;
       ce.types.add(c.kind);
       ce.recs.push({ era: '後漢', lvl: c.kind, jun: normName(j.name), zhou: j.zhou || '', note: c.note || '', mang: '', ren: '', old: Array.isArray(c.old) && c.old.length ? c.old.map((x) => (typeof x === 'string' ? x : x.name)).join('|') : '' });
-      if (normName(s2tChar(c.name)) !== s2tChar(c.name)) ce.aliases.add(s2tChar(c.name));
+      { const ct = s2tName(c.name); if (normName(ct) !== ct) ce.aliases.add(ct); }
       for (const q of c.quotes || []) ce.quotes.push({ w: '續漢志劉昭注', h: '', t: q });
       for (const s of c.sub || []) {
         const se = get(s.name);
         if (!se) continue;
         se.types.add(s.type);
-        se.recs.push({ era: '後漢', lvl: s.type, jun: normName(j.name), parent: normName(c.name), zhou: j.zhou || '', note: '' });
+        se.recs.push({ era: '後漢', lvl: s.type, jun: normName(j.name), parent: normPlace(c.name), zhou: j.zhou || '', note: '' });
       }
     }
   }
@@ -961,7 +1091,7 @@ function cmdEmit() {
     e.mined.push({ t: m.t || '地', w: m.w, q: m.q || '' });
   }
   for (const [n, qs] of Object.entries(scan)) {
-    const e = ents.get(n);
+    const e = ents.get(n) || (foldOwner.get(FOLD_MATCH(n)) ? ents.get(foldOwner.get(FOLD_MATCH(n))) : null);
     if (!e) continue;
     for (const q of qs) e.quotes.push({ ...q, h: (q.h || '').replace(/'{2,}/g, '') });
   }
@@ -1008,7 +1138,7 @@ function cmdEmit() {
       if (r.ren) o.ren = r.ren;
       if (r.old) o.old = r.old;
       if (r.parent) o.parent = r.parent;
-      if (r.counties) o.counties = r.counties.map((c) => ({ n: c.n, k: c.k, mang: c.mang, id: idOf.get(c.n) ?? -1 }));
+      if (r.counties) o.counties = r.counties.map((c) => { const cn = resolveName(c.n) || c.n; return { n: cn, k: c.k, mang: c.mang, id: idOf.get(cn) ?? -1 }; });
       return o;
     });
     qTotal += e.quotes.length;
