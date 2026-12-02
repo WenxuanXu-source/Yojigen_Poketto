@@ -407,6 +407,14 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-annals__list span { flex: 0 0 2.6em; color: var(--accent-2); font-family: var(--font-kai); font-size: .82rem; line-height: 1.9; }
 .shuorun-annals__list p { margin: 0; color: var(--text); font-family: var(--font-kai); font-size: .8rem; line-height: 1.9; }
 .shuorun-annals__list small { display: block; color: var(--faint); font-family: var(--font-latin); font-size: .62rem; letter-spacing: .06em; }
+.chunqiu-block { padding: .7rem 1.1rem; border-bottom: 1px solid var(--line); }
+.chunqiu-block:last-of-type { border-bottom: 0; }
+.chunqiu-block h4, .chunqiu-block summary { margin: 0 0 .4rem; color: var(--accent-2); font-family: var(--font-kai); font-size: .8rem; font-weight: 400; letter-spacing: .1em; }
+.chunqiu-block summary { cursor: pointer; }
+.chunqiu-text { max-height: 22rem; overflow: auto; padding-right: .3rem; }
+.chunqiu-text p { margin: 0 0 .5em; color: var(--text); font-family: var(--font-kai); font-size: .8rem; line-height: 1.9; }
+.chunqiu-text p:last-child { margin-bottom: 0; }
+.chunqiu-card .shuorun-hint { margin: 0; padding: .6rem 1.1rem; }
 .shuorun-outside { padding: 1.4rem 1.3rem; }
 .shuorun-outside strong { display: block; margin-bottom: .5rem; color: var(--strong); font-family: var(--font-kai); font-size: 1.1rem; font-weight: 400; }
 .shuorun-outside p { margin: 0; color: var(--muted); font-size: .76rem; line-height: 2; }

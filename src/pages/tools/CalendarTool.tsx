@@ -25,6 +25,7 @@ import {
 import { loadEventsRange, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
+import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
 import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras } from '../../lib/eras';
 import type { CalSource } from '../../lib/shuorun';
 
@@ -178,6 +179,46 @@ function SamgukCard({ samguk }: { samguk: SamgukData }) {
   );
 }
 
+function ChunqiuText({ text }: { text: string }) {
+  return (
+    <div className="chunqiu-text">
+      {text.split('\n').map((line, index) => <p key={index}>{line}</p>)}
+    </div>
+  );
+}
+
+function ChunqiuCard({ rec }: { rec: ChunqiuYear }) {
+  return (
+    <div className="shuorun-card shuorun-annals chunqiu-card">
+      <div className="shuorun-year__caption">春秋經傳 · {chunqiuYearLabel(rec)}<small>維基文庫原文 · 左氏經傳分列，公羊穀梁經傳合編</small></div>
+      {rec.jing ? (
+        <div className="chunqiu-block">
+          <h4>春秋經</h4>
+          <ChunqiuText text={rec.jing} />
+        </div>
+      ) : (
+        <p className="shuorun-hint">此年無經（哀公十四年獲麟後，左傳續記）。</p>
+      )}
+      <div className="chunqiu-block">
+        <h4>左傳</h4>
+        <ChunqiuText text={rec.zuo} />
+      </div>
+      {rec.gy ? (
+        <details className="chunqiu-block">
+          <summary>公羊傳</summary>
+          <ChunqiuText text={rec.gy} />
+        </details>
+      ) : null}
+      {rec.gl ? (
+        <details className="chunqiu-block">
+          <summary>穀梁傳</summary>
+          <ChunqiuText text={rec.gl} />
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 function EventsPanel({ state, onRetry, scope, emptyText }: { state: EventState; onRetry: () => void; scope: 'day' | 'year'; emptyText: string }) {
   return (
     <aside className="shuorun-events" aria-label="同期史事">
@@ -230,6 +271,7 @@ export default function CalendarTool() {
   const [qYearText, setQYearText] = useState(String(new Date().getFullYear()));
   const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
   const [retryTick, setRetryTick] = useState(0);
+  const [chunqiu, setChunqiu] = useState<ChunqiuYear | null>(null);
 
   const parsedYear = parseYear(yearText);
   const astroYear = parsedYear === null ? null : era === 'bce' ? 1 - parsedYear : parsedYear;
@@ -291,6 +333,22 @@ export default function CalendarTool() {
       });
     return () => { cancelled = true; };
   }, [eventQuery, retryTick]);
+
+  useEffect(() => {
+    if (mode !== 'year' || qAstro === null || qAstro < CHUNQIU_MIN || qAstro > CHUNQIU_MAX) {
+      setChunqiu(null);
+      return;
+    }
+    let cancelled = false;
+    loadChunqiu()
+      .then((data) => {
+        if (!cancelled) setChunqiu(chunqiuForYear(data, qAstro));
+      })
+      .catch(() => {
+        if (!cancelled) setChunqiu(null);
+      });
+    return () => { cancelled = true; };
+  }, [mode, qAstro]);
 
   const hits = useMemo<ShuoHit[]>(() => {
     const from = Number.parseInt(fromText, 10);
@@ -446,7 +504,7 @@ export default function CalendarTool() {
               </label>
               <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}（${yearGz}年）`}</span>
             </div>
-            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。</p>
+            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。</p>
           </section>
 
           <section className="shuorun-result">
@@ -464,6 +522,7 @@ export default function CalendarTool() {
               )}
 
               {qAstro === null ? null : <EraComparison year={qAstro} />}
+              {chunqiu ? <ChunqiuCard rec={chunqiu} /> : null}
               {yearAnnals ? <AnnalsCard annals={yearAnnals} /> : null}
               {yearSamguk ? <SamgukCard samguk={yearSamguk} /> : null}
             </div>
@@ -522,6 +581,10 @@ export default function CalendarTool() {
       <aside className="tool-note">
         <strong>關於年表與月表</strong>
         <p>十二諸侯年表（前841–前477）、六國年表（前476–前207）、秦楚之際月表（前209–前202）原文取自維基文庫《史記》（CC BY-SA 4.0），列國紀年與史事照錄。年表以正月所在西曆年標年；月表二表原樣保存，「滅秦以後」各月月名依行序推定（首年正月起，餘年十月起，漢二年、五年有後九月）。日期查詢時，該日所在中國曆年若在年表範圍內，於朔閏表下方列出該年列國紀年；若在月表範圍內，另列該月屬國史事。按年查詢僅列年表。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於春秋經傳</strong>
+        <p>《春秋》經文（左氏本）、《左傳》、公羊傳、穀梁傳按魯國紀年彙錄，原文取自維基文庫（CC BY-SA 4.0）。經文至哀公十四年（前481）獲麟止，凡二百四十二年；左傳記事至哀公二十七年（前468），末附悼公四年（前464）一條，無經之年僅存左傳。莊公十八年、襄公二十五年維基文庫本頁為轉錄殘頁，據別本補足（異體字已歸正）。三傳經文互有異文，此據左氏本；公羊、穀梁為經傳合編。楊寬《戰國史料編年輯證》未有可靠本地文本，暫未列入。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
