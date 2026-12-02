@@ -27,6 +27,17 @@ import { loadEventsRange, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
+import {
+  GUOYU_MAX,
+  GUOYU_MIN,
+  ZHANGUOCE_MAX,
+  ZHANGUOCE_MIN,
+  loadGuoyu,
+  loadZhanguoce,
+  xianshuoForYear,
+  type XianshuoData,
+  type XianshuoEntry,
+} from '../../lib/xianshuo';
 import { CHANGBIAN_MAX, CHANGBIAN_MIN, loadChangbianMeta, loadChangbianYear } from '../../lib/changbian';
 import { YAOLU_MAX, YAOLU_MIN, loadYaoluMeta, loadYaoluYear } from '../../lib/yaolu';
 import { buddhistYear, eraLabel, hijriFromJdn, japanEras, koreanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
@@ -292,6 +303,32 @@ function useAnnals(
   return state;
 }
 
+function useXianshuoYear(
+  loader: () => Promise<XianshuoData>,
+  min: number,
+  max: number,
+  mode: Mode,
+  year: number | null,
+): XianshuoEntry[] | null {
+  const [entries, setEntries] = useState<XianshuoEntry[] | null>(null);
+  useEffect(() => {
+    if (mode !== 'year' || year === null || year < min || year > max) {
+      setEntries(null);
+      return;
+    }
+    let cancelled = false;
+    loader()
+      .then((data) => {
+        if (!cancelled) setEntries(xianshuoForYear(data, year));
+      })
+      .catch(() => {
+        if (!cancelled) setEntries(null);
+      });
+    return () => { cancelled = true; };
+  }, [loader, min, max, mode, year]);
+  return entries;
+}
+
 function AnnalsSeriesCard({ title, subtitle, year, era, data, meta, status, labels }: {
   title: string;
   subtitle: string;
@@ -376,6 +413,25 @@ function ChunqiuCard({ rec }: { rec: ChunqiuYear }) {
           <ChunqiuText text={rec.gl} year={rec.y} />
         </details>
       ) : null}
+    </div>
+  );
+}
+
+function XianshuoCard({ title, subtitle, entries, year }: {
+  title: string;
+  subtitle: string;
+  entries: XianshuoEntry[];
+  year: number;
+}) {
+  return (
+    <div className="shuorun-card shuorun-annals chunqiu-card">
+      <div className="shuorun-year__caption">{title} · {astroYearLabel(year)}<small>{subtitle}</small></div>
+      {entries.map((entry, index) => (
+        <details className="chunqiu-block annals-vol" key={`${entry.v}-${entry.t}-${index}`} open={index === 0}>
+          <summary>{entry.v} · {entry.t}<small>{entry.d}</small></summary>
+          <ChunqiuText text={entry.x} year={year} />
+        </details>
+      ))}
     </div>
   );
 }
@@ -509,6 +565,8 @@ export default function CalendarTool() {
   );
   const yearAnnals = qAstro === null ? null : annalsForYear(qAstro);
   const yearSamguk = qAstro === null ? null : samgukForYear(qAstro);
+  const guoyuYear = useXianshuoYear(loadGuoyu, GUOYU_MIN, GUOYU_MAX, mode, qAstro);
+  const zhanguoceYear = useXianshuoYear(loadZhanguoce, ZHANGUOCE_MIN, ZHANGUOCE_MAX, mode, qAstro);
   const changbian = useAnnals(mode === 'year' ? qAstro : null, CHANGBIAN_MIN, CHANGBIAN_MAX, loadChangbianMeta, loadChangbianYear);
   const yaolu = useAnnals(mode === 'year' ? qAstro : null, YAOLU_MIN, YAOLU_MAX, loadYaoluMeta, loadYaoluYear);
 
@@ -777,7 +835,7 @@ export default function CalendarTool() {
                 </div>
               ) : null}
             </div>
-            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）、《資治通鑑》史事（前403–959）與《續資治通鑑長編》（960–1100，闕卷闕年依原書注明）與《建炎以來繫年要錄》（1127–1162）按年並列。範圍外僅列年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
+            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《國語》（前779–前472）、《戰國策》（前452–前250）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）、《資治通鑑》史事（前403–959）與《續資治通鑑長編》（960–1100，闕卷闕年依原書注明）與《建炎以來繫年要錄》（1127–1162）按年並列。範圍外僅列紀年、年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
           </section>
 
           <section className="shuorun-result">
@@ -792,12 +850,18 @@ export default function CalendarTool() {
               ) : (
                 <article className="shuorun-card shuorun-outside">
                   <strong>{qAstro === null ? '請輸入有效年份' : '此年不在朔閏表收錄範圍'}</strong>
-                  <p>{qAstro === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前221年（秦王政二十六年）至西元2200年。此範圍外按年仍可查《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）。'}</p>
+                  <p>{qAstro === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前221年（秦王政二十六年）至西元2200年。此範圍外按年仍可查《春秋》經傳（前722–前464）、《國語》（前779–前472）、《戰國策》（前452–前250）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）。'}</p>
                 </article>
               )}
 
               {qAstro === null ? null : <EraComparison year={qAstro} />}
               {chunqiu ? <ChunqiuCard rec={chunqiu} /> : null}
+              {qAstro !== null && guoyuYear ? (
+                <XianshuoCard title="國語" subtitle="維基文庫原文 · 韋昭注繫年" entries={guoyuYear} year={qAstro} />
+              ) : null}
+              {qAstro !== null && zhanguoceYear ? (
+                <XianshuoCard title="戰國策" subtitle="維基文庫原文 · 鮑彪注、吳師道正曰繫年" entries={zhanguoceYear} year={qAstro} />
+              ) : null}
               {yearAnnals ? <AnnalsCard annals={yearAnnals} /> : null}
               {yearSamguk ? <SamgukCard samguk={yearSamguk} /> : null}
               {events.status !== 'idle' ? <EventsPanel state={events} onRetry={retry} scope="year" emptyText="此年未檢索到《資治通鑑》史事（或此年不在其紀事範圍）。" /> : null}
@@ -865,7 +929,11 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於春秋經傳</strong>
-        <p>《春秋》經文（左氏本）、《左傳》、公羊傳、穀梁傳按魯國紀年彙錄，原文取自維基文庫（CC BY-SA 4.0）。經文至哀公十四年（前481）獲麟止，凡二百四十二年；左傳記事至哀公二十七年（前468），末附悼公四年（前464）一條，無經之年僅存左傳。莊公十八年、襄公二十五年維基文庫本頁為轉錄殘頁，據別本補足（異體字已歸正）。三傳經文互有異文，此據左氏本；公羊、穀梁為經傳合編。楊寬《戰國史料編年輯證》未有可靠本地文本，暫未列入。</p>
+        <p>《春秋》經文（左氏本）、《左傳》、公羊傳、穀梁傳按魯國紀年彙錄，原文取自維基文庫（CC BY-SA 4.0）。經文至哀公十四年（前481）獲麟止，凡二百四十二年；左傳記事至哀公二十七年（前468），末附悼公四年（前464）一條，無經之年僅存左傳。莊公十八年、襄公二十五年維基文庫本頁為轉錄殘頁，據別本補足（異體字已歸正）。三傳經文互有異文，此據左氏本；公羊、穀梁為經傳合編。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於國語與戰國策</strong>
+        <p>《國語》二十一卷、《戰國策》三十三卷按年彙錄，原文取自維基文庫（CC BY-SA 4.0）。二書多記言而少紀年，今僅收注家明繫年份之章：國語用韋昭注所繫魯公、周王紀年，戰國策用鮑彪注、吳師道正曰及《大事記》所繫紀年，換算西曆後列於該年。無明確紀年者不強入，寧闕勿誤；注文與異說不錄，僅存本文。楊寬《戰國史料編年輯證》為現代著作，未有可靠且可自由使用之本地文本，暫未列入。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
