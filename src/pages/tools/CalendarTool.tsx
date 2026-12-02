@@ -23,6 +23,7 @@ import {
 } from '../../lib/shuorun';
 import { loadEventsAround, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth } from '../../lib/nianbiao';
+import { samgukForYear } from '../../lib/samguk';
 import type { CalSource } from '../../lib/shuorun';
 
 type Mode = 'date' | 'ganzhi';
@@ -139,6 +140,7 @@ export default function CalendarTool() {
   const visibleHits = hits.slice(0, 300);
   const annals = lunar ? annalsForYear(lunar.year) : null;
   const qinchu = lunar ? qinchuForMonth(lunar.month >= 10 && !lunar.leap ? lunar.year - 1 : lunar.year, lunar.month, lunar.leap) : null;
+  const samguk = lunar ? samgukForYear(lunar.year) : null;
 
   return (
     <ToolShell id="calendar" wide>
@@ -247,6 +249,29 @@ export default function CalendarTool() {
                       </ul>
                     </div>
                   ) : null}
+
+                  {samguk ? (
+                    <div className="shuorun-card shuorun-annals">
+                      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 原文照錄</small></div>
+                      <ul className="shuorun-annals__list">
+                        {samguk.china.length ? (
+                          <li><span>中國</span><p>{samguk.china.join(' · ')}</p></li>
+                        ) : null}
+                        {samguk.states.map((state) => {
+                          if (!state.cell.length && !state.king) return null;
+                          const hasAccession = state.cell.some((line) => /即位|元年/.test(line));
+                          const detail = state.cell.join(' · ');
+                          const text = state.king && !hasAccession ? (detail ? `${state.king} · ${detail}` : state.king) : detail;
+                          return (
+                            <li key={state.state}>
+                              <span>{state.state}</span>
+                              <p>{text}</p>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : null}
                 </>
               ) : (
                 <article className="shuorun-card shuorun-outside">
@@ -337,6 +362,10 @@ export default function CalendarTool() {
       <aside className="tool-note">
         <strong>關於年表與月表</strong>
         <p>十二諸侯年表（前841–前477）、六國年表（前476–前207）、秦楚之際月表（前209–前202）原文取自維基文庫《史記》（CC BY-SA 4.0），列國紀年與史事照錄。年表以正月所在西曆年標年；月表二表原樣保存，「滅秦以後」各月月名依行序推定（首年正月起，餘年十月起，漢二年、五年有後九月）。查詢日所在中國曆年若在年表範圍內，於朔閏表下方列出該年列國紀年；若在月表範圍內，另列該月屬國史事。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於三國史記年表</strong>
+        <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。</p>
       </aside>
     </ToolShell>
   );
