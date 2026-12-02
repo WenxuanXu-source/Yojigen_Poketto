@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { annalsForYear, qinchuForMonth, LIUGUO_MAX, LIUGUO_MIN, ZHUIHOU_MIN } from './nianbiao';
+import { annalsForYear, qinchuForMonth, reignsForYear, LIUGUO_MAX, LIUGUO_MIN, ZHUIHOU_MIN } from './nianbiao';
 
 describe('annals year tables', () => {
   it('covers 841–207 BCE contiguously', () => {
@@ -33,6 +33,47 @@ describe('annals year tables', () => {
   it('captures post-unification whole-row entries as 秦', () => {
     const row = annalsForYear(-208)!; // 前209 二世元年
     expect(row.entries[0]).toEqual({ state: '秦', text: expect.stringContaining('二世元年') });
+  });
+});
+
+describe('列國紀年解析', () => {
+  it('前722 周平王四十八年、魯惠公四十六年、秦文公四十三年', () => {
+    const rows = reignsForYear(-722)!;
+    const by = Object.fromEntries(rows.map((entry) => [entry.state, entry.label]));
+    expect(by['周']).toBe('平王四十八年');
+    expect(by['魯']).toBe('惠公弗湦四十六年');
+    expect(by['秦']).toBe('文公四十三年');
+  });
+
+  it('前403 周威烈王二十三年，與《資治通鑑》開篇相合', () => {
+    const zhou = reignsForYear(-402)!.find((entry) => entry.state === '周')!;
+    expect(zhou.label).toBe('威烈王二十三年');
+  });
+
+  it('周亡後主紀年歸秦；前221 併齊', () => {
+    expect(reignsForYear(-255)!.find((entry) => entry.state === '周')!.label).toBe('赧王五十九年');
+    expect(reignsForYear(-254)!.find((entry) => entry.state === '周')).toBeUndefined();
+    expect(reignsForYear(-254)!.find((entry) => entry.state === '秦')!.label).toBe('昭襄王五十二年');
+    expect(reignsForYear(-220)!.find((entry) => entry.state === '秦')!.label).toBe('始皇帝二十六年');
+    expect(reignsForYear(-220)!.find((entry) => entry.state === '齊')!.label).toBe('王建四十四年');
+  });
+
+  it('二世元年不誤作裸序數；無紀年者書在位君主', () => {
+    expect(reignsForYear(-208)!.find((entry) => entry.state === '秦')!.label).toBe('二世元年');
+    expect(reignsForYear(-456)!.find((entry) => entry.state === '趙')!.label).toBe('襄子元年');
+    expect(reignsForYear(-475)!.find((entry) => entry.state === '魏')!.label).toBe('獻子');
+  });
+
+  it('841–207 BCE 每年皆有紀年，且無裸序數標籤', () => {
+    const all: string[] = [];
+    for (let year = -840; year <= -206; year += 1) {
+      const rows = reignsForYear(year);
+      expect(rows, String(year)).not.toBeNull();
+      expect(rows!.length).toBeGreaterThan(0);
+      for (const row of rows!) all.push(row.label);
+    }
+    expect(all.every((label) => label.length > 0)).toBe(true);
+    expect(all.some((label) => /^[一二三四五六七八九十百]+年$/.test(label))).toBe(false);
   });
 });
 

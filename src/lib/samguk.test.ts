@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMGUK_MAX, SAMGUK_MIN, samgukForYear, samgukReigns } from './samguk';
+import { SAMGUK_MAX, SAMGUK_MIN, samgukForYear, samgukReignYear, samgukReigns } from './samguk';
 
 describe('samguk nianbiao', () => {
   it('covers 前57 (astro -56) through 936', () => {
@@ -70,5 +70,30 @@ describe('samguk nianbiao', () => {
   it('918 弓裔推戴敘事不被誤認為即位', () => {
     expect(samgukForYear(918)!.states.find((s) => s.state === '高句麗')!.king).toBeNull();
     expect(samgukReigns['高句麗'].some((r) => r.king.includes('弓裔'))).toBe(false);
+  });
+});
+
+describe('三韓王年', () => {
+  it('前57 新羅赫居世元年；唐元年以前不列中國', () => {
+    const rows = samgukReignYear(-56);
+    expect(rows).toEqual([{ state: '新羅', king: '朴赫居世居西干', ordinal: 1 }]);
+  });
+
+  it('668 新羅文武王八年、高句麗寶藏王二十七年', () => {
+    const rows = samgukReignYear(668);
+    expect(rows).toContainEqual({ state: '新羅', king: '文武王武', ordinal: 8 });
+    expect(rows).toContainEqual({ state: '高句麗', king: '寳藏王', ordinal: 27 });
+  });
+
+  it('亡國次年不再列王：660 百濟、661 無百濟，668 高句麗、669 無高句麗', () => {
+    expect(samgukReignYear(660).some((row) => row.state === '百濟')).toBe(true);
+    expect(samgukReignYear(661).some((row) => row.state === '百濟')).toBe(false);
+    expect(samgukReignYear(668).some((row) => row.state === '高句麗')).toBe(true);
+    expect(samgukReignYear(669).some((row) => row.state === '高句麗')).toBe(false);
+  });
+
+  it('935 新羅敬順王九年，936 表終無王', () => {
+    expect(samgukReignYear(935)).toEqual([{ state: '新羅', king: '敬順王傅', ordinal: 9 }]);
+    expect(samgukReignYear(936)).toEqual([]);
   });
 });

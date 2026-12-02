@@ -39,6 +39,11 @@ interface EraEntry {
 
 const JP = (eraLists as { jp: EraEntry[] }).jp;
 const VN = (eraLists as { vn: EraEntry[] }).vn;
+const KR: EraEntry[] = [
+  { n: '建陽', m: '朝鮮高宗', s: 1896, e: 1897 },
+  { n: '光武', m: '大韓帝國高宗', s: 1897, e: 1907 },
+  { n: '隆熙', m: '大韓帝國純宗', s: 1907, e: 1910 },
+];
 
 function findEras(list: EraEntry[], year: number): EraHit[] {
   const hits: EraHit[] = [];
@@ -52,6 +57,7 @@ function findEras(list: EraEntry[], year: number): EraHit[] {
 
 export const japanEras = (year: number): EraHit[] => findEras(JP, year);
 export const vietnamEras = (year: number): EraHit[] => findEras(VN, year);
+export const koreanEras = (year: number): EraHit[] => findEras(KR, year);
 
 export function eraLabel(hit: EraHit): string {
   return `${hit.name}${hit.ordinal === 1 ? '元年' : `${hit.ordinal}年`}`;

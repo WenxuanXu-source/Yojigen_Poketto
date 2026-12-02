@@ -8,6 +8,7 @@ import {
   daysInMonth,
   findShuoByGanzhi,
   formatDate,
+  ganzhiIndexFromName,
   ganzhiName,
   ganzhiOfJdn,
   gregorianFromJdn,
@@ -28,8 +29,10 @@ import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
 import { CHANGBIAN_MAX, CHANGBIAN_MIN, loadChangbianMeta, loadChangbianYear } from '../../lib/changbian';
 import { YAOLU_MAX, YAOLU_MIN, loadYaoluMeta, loadYaoluYear } from '../../lib/yaolu';
-import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
+import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, koreanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
 import { searchYearNames, type YearNameHit } from '../../lib/yearNames';
+import { coevalForYear, type CoevalLabel, type CoevalYear } from '../../lib/coeval';
+import { CalendarNavContext, GanzhiText } from '../../components/GanzhiText';
 import type { CalSource } from '../../lib/shuorun';
 
 type Mode = 'date' | 'ganzhi' | 'year';
@@ -105,6 +108,7 @@ function MonthTable({ months, current, onPick }: { months: LunarMonth[]; current
 function EraComparison({ year, jdn }: { year: number; jdn?: number | null }) {
   const jpHits = japanEras(year);
   const vnHits = vietnamEras(year);
+  const krHits = koreanEras(year);
   const hijri = jdn == null ? null : hijriFromJdn(jdn);
   const zhEra = zhEraForYear(year);
   return (
@@ -140,6 +144,18 @@ function EraComparison({ year, jdn }: { year: number; jdn?: number | null }) {
             </dd>
           </div>
         ) : null}
+        {krHits.length ? (
+          <div>
+            <dt>朝鮮</dt>
+            <dd>
+              {krHits.map((hit, index) => (
+                <span key={`${hit.name}-${hit.start}`}>
+                  {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
+                </span>
+              ))}
+            </dd>
+          </div>
+        ) : null}
         <div><dt>檀紀</dt><dd><em>{dangiYear(year)}</em> 年</dd></div>
       </dl>
     </div>
@@ -152,7 +168,7 @@ function AnnalsCard({ annals }: { annals: AnnalsYear }) {
       <div className="shuorun-year__caption">史記{annals.tableName} · {astroYearLabel(annals.y)}{annals.gz ? `（${annals.gz}）` : ''}</div>
       <ul className="shuorun-annals__list">
         {annals.entries.map((entry) => (
-          <li key={entry.state}><span>{entry.state}</span><p>{entry.text}</p></li>
+          <li key={entry.state}><span>{entry.state}</span><p><GanzhiText text={entry.text} year={annals.y} /></p></li>
         ))}
       </ul>
     </div>
@@ -165,7 +181,7 @@ function SamgukCard({ samguk }: { samguk: SamgukData }) {
       <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 原文照錄</small></div>
       <ul className="shuorun-annals__list">
         {samguk.china.length ? (
-          <li><span>中國</span><p>{samguk.china.join(' · ')}</p></li>
+          <li><span>中國</span><p><GanzhiText text={samguk.china.join(' · ')} year={samguk.y} /></p></li>
         ) : null}
         {samguk.states.map((state) => {
           if (!state.cell.length && !state.king) return null;
@@ -175,12 +191,45 @@ function SamgukCard({ samguk }: { samguk: SamgukData }) {
           return (
             <li key={state.state}>
               <span>{state.state}</span>
-              <p>{text}</p>
+              <p><GanzhiText text={text} year={samguk.y} /></p>
             </li>
           );
         })}
       </ul>
     </div>
+  );
+}
+
+function CoevalList({ items }: { items: CoevalLabel[] }) {
+  if (!items.length) return null;
+  return (
+    <p className="shuorun-coeval__list">
+      {items.map((item, index) => (
+        <span key={`${item.label}-${index}`} className="shuorun-coeval__item">
+          {item.label}
+          {item.note ? <small>（{item.note}）</small> : null}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function CoevalReigns({ coeval, year }: { coeval: CoevalYear; year: number }) {
+  return (
+    <article className="shuorun-card shuorun-coeval">
+      <div className="shuorun-card__head">
+        <small>{astroYearLabel(year)} · 並立紀年<small className="shuorun-coeval__hint">中國年號、列國紀年、三韓王年、朝鮮日本越南年號</small></small>
+        <strong>
+          {coeval.primary ? <span className="shuorun-era">{coeval.primary.label}</span> : <span className="shuorun-coeval__none">中國紀年未詳</span>}
+        </strong>
+      </div>
+      {coeval.secondary.length ? (
+        <div className="shuorun-coeval__body">
+          <small className="shuorun-coeval__tag">並立</small>
+          <CoevalList items={coeval.secondary} />
+        </div>
+      ) : null}
+    </article>
   );
 }
 
@@ -266,7 +315,7 @@ function AnnalsSeriesCard({ title, subtitle, year, era, data, meta, status, labe
           {data.s.map((seg) => (
             <details className="chunqiu-block annals-vol" key={`${seg.v}-${seg.e}`} open>
               <summary>卷{seg.v} · {seg.e}<small>{seg.a.length} 行</small></summary>
-              <ChunqiuText text={seg.a.join('\n')} />
+              <ChunqiuText text={seg.a.join('\n')} year={year} />
             </details>
           ))}
         </>
@@ -292,10 +341,10 @@ const YAOLU_LABELS: SeriesLabels = {
   empty: '此年要錄無存。',
 };
 
-function ChunqiuText({ text }: { text: string }) {
+function ChunqiuText({ text, year }: { text: string; year: number | null }) {
   return (
     <div className="chunqiu-text">
-      {text.split('\n').map((line, index) => <p key={index}>{line}</p>)}
+      {text.split('\n').map((line, index) => <p key={index}><GanzhiText text={line} year={year} /></p>)}
     </div>
   );
 }
@@ -307,36 +356,46 @@ function ChunqiuCard({ rec }: { rec: ChunqiuYear }) {
       {rec.jing ? (
         <div className="chunqiu-block">
           <h4>春秋經</h4>
-          <ChunqiuText text={rec.jing} />
+          <ChunqiuText text={rec.jing} year={rec.y} />
         </div>
       ) : (
         <p className="shuorun-hint">此年無經（哀公十四年獲麟後，左傳續記）。</p>
       )}
       <div className="chunqiu-block">
         <h4>左傳</h4>
-        <ChunqiuText text={rec.zuo} />
+        <ChunqiuText text={rec.zuo} year={rec.y} />
       </div>
       {rec.gy ? (
         <details className="chunqiu-block">
           <summary>公羊傳</summary>
-          <ChunqiuText text={rec.gy} />
+          <ChunqiuText text={rec.gy} year={rec.y} />
         </details>
       ) : null}
       {rec.gl ? (
         <details className="chunqiu-block">
           <summary>穀梁傳</summary>
-          <ChunqiuText text={rec.gl} />
+          <ChunqiuText text={rec.gl} year={rec.y} />
         </details>
       ) : null}
     </div>
   );
 }
 
+function eventAstroYear(y: string): number | null {
+  if (!y) return null;
+  if (y.startsWith('前')) {
+    const value = Number.parseInt(y.slice(1), 10);
+    return Number.isFinite(value) ? 1 - value : null;
+  }
+  const value = Number.parseInt(y, 10);
+  return Number.isFinite(value) ? value : null;
+}
+
 function EventsPanel({ state, onRetry, scope, emptyText }: { state: EventState; onRetry: () => void; scope: 'day' | 'year'; emptyText: string }) {
   return (
-    <aside className="shuorun-events" aria-label="同期史事">
+    <div className="shuorun-card shuorun-events" aria-label="資治通鑑同期史事">
       <header>
-        <strong><BookOpen size={14} /> 同期史事</strong>
+        <strong><BookOpen size={14} /> 資治通鑑 · 同期史事</strong>
         <small>{state.status === 'loading' ? '載入中' : state.status === 'ready' ? `${state.events.length} 則 · ${scope === 'year' ? '全年' : '前後三十日'}` : state.status === 'error' ? '載入失敗' : '—'}</small>
       </header>
       <div className="shuorun-events__list">
@@ -355,13 +414,13 @@ function EventsPanel({ state, onRetry, scope, emptyText }: { state: EventState; 
                 <small>{event.era}（{event.gz}，{event.y}年）{event.ml ? ` · ${event.ml}` : ''}</small>
                 {event.a ? <i className="zztj-event__approx" title="朔閏表此前未收錄，僅按紀年定位">據年</i> : null}
               </header>
-              <p>{event.t}</p>
+              <p><GanzhiText text={event.t} year={eventAstroYear(event.y)} /></p>
             </article>
           ))
         )}
       </div>
       <footer>原文取自維基文庫《資治通鑑》，出處為卷次紀年。朔閏以研究復原曆表為準，與史籍干支偶有一二日之差。</footer>
-    </aside>
+    </div>
   );
 }
 
@@ -437,12 +496,14 @@ export default function CalendarTool() {
 
   const lunar = useMemo(() => (jdn === null ? null : lunarFromJdn(jdn)), [jdn]);
   const lunarEra = lunar ? zhEraForYear(lunar.year) : null;
+  const lunarCoeval = useMemo(() => (lunar ? coevalForYear(lunar.year) : null), [lunar]);
 
   const qParsed = parseQueryYear(qYearText);
   const qAstro = qParsed === null ? null : qEra === 'bce' ? 1 - qParsed : qParsed;
   const yearGz = qAstro === null ? '' : ganzhiOfYear(qAstro);
   const yearEra = qAstro === null ? null : zhEraForYear(qAstro);
-  const yearKing = chunqiu && chunqiu.y === qAstro ? `魯${chunqiuYearLabel(chunqiu)}` : null;
+  const yearCoeval = useMemo(() => (qAstro === null ? null : coevalForYear(qAstro)), [qAstro]);
+  const yearPrimary = yearCoeval?.primary?.label ?? yearEra;
   const yearMonths = useMemo(
     () => (qAstro === null || qAstro < CAL_MIN_YEAR || qAstro > CAL_MAX_YEAR ? null : lunarYearMonths(qAstro)),
     [qAstro],
@@ -536,6 +597,17 @@ export default function CalendarTool() {
 
   const openHit = (hit: ShuoHit) => openJdn(hit.jdn);
   const retry = () => setRetryTick((value) => value + 1);
+  const pickGanzhi = (gz: string, year: number | null) => {
+    const index = ganzhiIndexFromName(gz);
+    if (index < 0) return;
+    setGzIndex(index);
+    if (year !== null) {
+      setFromText(String(Math.max(CAL_MIN_YEAR, year - 3)));
+      setToText(String(Math.min(CAL_MAX_YEAR, year + 3)));
+    }
+    setMode('ganzhi');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const chooseNameHit = (hit: YearNameHit) => {
     setQEra(hit.year < 1 ? 'bce' : 'ce');
@@ -562,6 +634,7 @@ export default function CalendarTool() {
 
   return (
     <ToolShell id="calendar" wide>
+      <CalendarNavContext.Provider value={{ pickGanzhi }}>
       <div className="shuorun-tabs" role="tablist" aria-label="查詢方式">
         <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'is-active' : ''} onClick={() => setMode('date')}>日期查朔閏</button>
         <button type="button" role="tab" aria-selected={mode === 'year'} className={mode === 'year' ? 'is-active' : ''} onClick={() => setMode('year')}>按年查詢</button>
@@ -610,7 +683,8 @@ export default function CalendarTool() {
                   <article className="shuorun-card">
                     <div className="shuorun-card__head">
                       <small>{astroYearLabel(lunar.year)} · 中國曆 · {SRC_NOTE[lunar.source ?? 'tpy']}</small>
-                      <strong>{lunarEra ? <span className="shuorun-era">{lunarEra}</span> : null}{lunar.ganzhi}年（{lunar.zodiac}）{monthName(lunar.month, lunar.leap)}{lunarDayName(lunar.day)}</strong>
+                      <strong>{lunarCoeval?.primary ? <span className="shuorun-era">{lunarCoeval.primary.label}</span> : null}{lunar.ganzhi}年（{lunar.zodiac}）{monthName(lunar.month, lunar.leap)}{lunarDayName(lunar.day)}</strong>
+                      <CoevalList items={lunarCoeval?.secondary ?? []} />
                     </div>
                     <dl className="shuorun-dl">
                       <div><dt>儒略曆</dt><dd>{formatDate(julianDate)}</dd></div>
@@ -640,13 +714,15 @@ export default function CalendarTool() {
                       <div className="shuorun-year__caption">史記秦楚之際月表 · {qinchu.era ? `${qinchu.era} · ` : ''}{monthName(qinchu.mIdx, qinchu.leap)}<small>{qinchu.sectionName} · 原文照錄</small></div>
                       <ul className="shuorun-annals__list">
                         {qinchu.entries.map((entry, index) => (
-                          <li key={`${entry.state}-${index}`}><span>{entry.state}</span><p>{entry.text}</p></li>
+                          <li key={`${entry.state}-${index}`}><span>{entry.state}</span><p><GanzhiText text={entry.text} year={qinchu.y} /></p></li>
                         ))}
                       </ul>
                     </div>
                   ) : null}
 
                   {samguk ? <SamgukCard samguk={samguk} /> : null}
+
+                  {events.status !== 'idle' ? <EventsPanel state={events} onRetry={retry} scope="day" emptyText="前後三十日內未檢索到《資治通鑑》史事。" /> : null}
                 </>
               ) : (
                 <article className="shuorun-card shuorun-outside">
@@ -655,8 +731,6 @@ export default function CalendarTool() {
                 </article>
               )}
             </div>
-
-            <EventsPanel state={events} onRetry={retry} scope="day" emptyText="前後三十日內未檢索到《資治通鑑》史事。" />
           </section>
         </>
       ) : mode === 'year' ? (
@@ -673,7 +747,7 @@ export default function CalendarTool() {
                   <input type="number" inputMode="numeric" min={1} max={qEra === 'bce' ? 9999 : CAL_MAX_YEAR} value={qYearText} onChange={(event) => setQYearText(event.target.value)} aria-label="按年查詢年份" />
                 </div>
               </label>
-              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}${yearEra ? ` · ${yearEra}` : ''}${yearKing ? ` · ${yearKing}` : ''}（${yearGz}年）`}</span>
+              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}${yearPrimary ? ` · ${yearPrimary}` : ''}（${yearGz}年）`}</span>
             </div>
             <div className="shuorun-name">
               <div className="shuorun-name__row">
@@ -709,6 +783,8 @@ export default function CalendarTool() {
 
           <section className="shuorun-result">
             <div className="shuorun-main">
+              {yearCoeval && qAstro !== null ? <CoevalReigns coeval={yearCoeval} year={qAstro} /> : null}
+
               {yearMonths ? (
                 <div className="shuorun-card shuorun-year">
                   <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(qAstro!)}{yearEra ? <> · <span className="shuorun-era shuorun-era--caption">{yearEra}</span></> : null}（{yearGz}年）凡 {yearMonths.length} 月<small>點月份列可跳至該月朔日</small></div>
@@ -725,6 +801,7 @@ export default function CalendarTool() {
               {chunqiu ? <ChunqiuCard rec={chunqiu} /> : null}
               {yearAnnals ? <AnnalsCard annals={yearAnnals} /> : null}
               {yearSamguk ? <SamgukCard samguk={yearSamguk} /> : null}
+              {events.status !== 'idle' ? <EventsPanel state={events} onRetry={retry} scope="year" emptyText="此年未檢索到《資治通鑑》史事（或此年不在其紀事範圍）。" /> : null}
               {qAstro !== null && changbian.status !== 'idle' ? (
                 <AnnalsSeriesCard title="續資治通鑑長編" subtitle="宋李燾撰 · 四庫全書本 · 原文照錄" year={qAstro} era={yearEra} data={changbian.data} meta={changbian.meta} status={changbian.status} labels={CHANGBIAN_LABELS} />
               ) : null}
@@ -732,8 +809,6 @@ export default function CalendarTool() {
                 <AnnalsSeriesCard title="建炎以來繫年要錄" subtitle="宋李心傳撰 · 四庫全書本 · 原文照錄" year={qAstro} era={yearEra} data={yaolu.data} meta={yaolu.meta} status={yaolu.status} labels={YAOLU_LABELS} />
               ) : null}
             </div>
-
-            <EventsPanel state={events} onRetry={retry} scope="year" emptyText="此年未檢索到《資治通鑑》史事（或此年不在其紀事範圍）。" />
           </section>
         </>
       ) : (
@@ -775,6 +850,7 @@ export default function CalendarTool() {
           <p className="shuorun-hint">干支為六十日循環，任一日干支約每隔六十日重現；此處列出所有以此干支配為朔日的月份，點擊可跳回日期查詢。</p>
         </>
       )}
+      </CalendarNavContext.Provider>
 
       <aside className="tool-note">
         <strong>關於朔閏表</strong>
@@ -782,7 +858,7 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於史事檢索</strong>
-        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。日期查詢檢索當日前後三十日；按年查詢檢索該中國曆年全年。右欄列出原文、卷次與紀年；早於古曆復原層（西元前221年）的史事僅以紀年定位，標註「據年」。</p>
+        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。日期查詢檢索當日前後三十日；按年查詢檢索該中國曆年全年。下方「資治通鑑」卡列出原文、卷次與紀年；早於古曆復原層（西元前221年）的史事僅以紀年定位，標註「據年」。文中干支若在朔閏表收錄範圍內，可點擊轉查該干支朔日。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於年表與月表</strong>
@@ -809,8 +885,12 @@ export default function CalendarTool() {
         <p>{ZH_ERA_NOTE}年號自秦王政二十六年（前221）至清宣統三年（1911）逐年標於干支之前；秦漢以前十月為歲首，年號亦隨歲首換年。遼、金、西夏等並立政權未列。</p>
       </aside>
       <aside className="tool-note">
+        <strong>關於並立紀年</strong>
+        <p>按年與按日卡片上方以楷體大字列主紀年：秦漢以後取中國年號；秦漢以前無年號，取周王紀年，周亡後取秦君紀年。其下以中號楷體列同時並立之紀年：《史記》十二諸侯年表、六國年表逐年列國紀年，《三國史記》年表之新羅、高句麗、百濟王年，大韓帝國建陽、光武、隆熙年號，以及日本、越南年號。年表原文有紀年者書紀年，紀年未詳者書在位君主；跨國注記與敘事文字不強作紀年，寧闕勿誤。干支紀年（如「歲在甲子」）不重複列為並立紀年。史料正文中屬朔閏表收錄範圍（前221–2200）之干支日，點擊可轉查該干支朔日，懸停示其紀年。</p>
+      </aside>
+      <aside className="tool-note">
         <strong>關於紀元對照</strong>
-        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日；按年查詢不繫日，故不列回曆。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日越年號表據維基百科（CC BY-SA 4.0）整理。檀紀＝西曆＋2333。</p>
+        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日；按年查詢不繫日，故不列回曆。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日、越、朝鮮年號表據維基百科（CC BY-SA 4.0）整理；朝鮮僅列大韓帝國建陽（1896–1897）、光武（1897–1907）、隆熙（1907–1910）三號。檀紀＝西曆＋2333。</p>
       </aside>
     </ToolShell>
   );

@@ -81,6 +81,31 @@ export const samgukReigns: Record<string, SamgukReign[]> = Object.fromEntries(
     .filter(([state]) => state !== '中國'),
 );
 
+export interface SamgukReignYear {
+  state: string;
+  king: string;
+  ordinal: number;
+}
+
+export function samgukReignYear(astroYear: number): SamgukReignYear[] {
+  const result: SamgukReignYear[] = [];
+  for (const state of data.cols.slice(1)) {
+    if (state === '中國') continue;
+    const cap = STATE_END[state];
+    if (cap !== undefined && astroYear > cap) continue;
+    const reigns = samgukReigns[state];
+    if (!reigns?.length) continue;
+    let hit: SamgukReign | null = null;
+    for (const reign of reigns) {
+      if (reign.start <= astroYear) hit = reign;
+      else break;
+    }
+    if (!hit) continue;
+    result.push({ state, king: hit.king, ordinal: astroYear - hit.start + 1 });
+  }
+  return result;
+}
+
 function kingForYear(state: string, y: number): string | null {
   const cap = STATE_END[state];
   if (cap !== undefined && y > cap) return null;
