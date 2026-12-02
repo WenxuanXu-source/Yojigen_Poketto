@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras } from './eras';
+import { jdnFromGregorian, jdnFromJulian } from './shuorun';
+
+describe('佛曆與檀紀', () => {
+  it('佛曆＝西曆＋543', () => {
+    expect(buddhistYear(2026)).toBe(2569);
+    expect(buddhistYear(1)).toBe(544);
+    expect(buddhistYear(-542)).toBe(1);
+    expect(buddhistYear(-220)).toBe(323);
+  });
+
+  it('檀紀＝西曆＋2333', () => {
+    expect(dangiYear(-56)).toBe(2277);
+    expect(dangiYear(2026)).toBe(4359);
+  });
+});
+
+describe('回曆（表曆）', () => {
+  it('紀元元日：622-07-16 儒略曆＝1年1月1日', () => {
+    expect(hijriFromJdn(jdnFromJulian(622, 7, 16))).toEqual({ y: 1, m: 1, d: 1 });
+  });
+
+  it('2000-04-06＝1421年1月1日', () => {
+    expect(hijriFromJdn(jdnFromGregorian(2000, 4, 6))).toEqual({ y: 1421, m: 1, d: 1 });
+  });
+
+  it('2026-12-02＝1448年6月21日', () => {
+    expect(hijriFromJdn(jdnFromGregorian(2026, 12, 2))).toEqual({ y: 1448, m: 6, d: 21 });
+  });
+
+  it('紀元前無回曆', () => {
+    expect(hijriFromJdn(jdnFromGregorian(600, 1, 1))).toBeNull();
+    expect(hijriFromJdn(jdnFromGregorian(-220, 1, 1))).toBeNull();
+  });
+});
+
+describe('日本年號', () => {
+  it('大化元年（645）', () => {
+    const hits = japanEras(645);
+    expect(hits.map((hit) => eraLabel(hit))).toContain('大化元年');
+  });
+
+  it('2020＝令和2年，天皇德仁', () => {
+    const hits = japanEras(2020);
+    expect(hits).toHaveLength(1);
+    expect(eraLabel(hits[0])).toBe('令和2年');
+    expect(hits[0].monarch).toContain('德仁');
+  });
+
+  it('2019＝平成31年與令和元年並見', () => {
+    const labels = japanEras(2019).map((hit) => eraLabel(hit));
+    expect(labels).toContain('平成31年');
+    expect(labels).toContain('令和元年');
+  });
+
+  it('南北朝並立：1336＝建武3年與延元元年', () => {
+    const labels = japanEras(1336).map((hit) => eraLabel(hit));
+    expect(labels).toContain('建武3年');
+    expect(labels).toContain('延元元年');
+  });
+
+  it('範圍外與年號中斷期無結果', () => {
+    expect(japanEras(644)).toEqual([]);
+    expect(japanEras(660)).toEqual([]);
+  });
+});
+
+describe('越南年號', () => {
+  it('丁朝太平元年（970）', () => {
+    const hits = vietnamEras(970);
+    expect(hits).toHaveLength(1);
+    expect(eraLabel(hits[0])).toBe('太平元年');
+    expect(hits[0].monarch).toContain('丁部領');
+  });
+
+  it('嘉隆元年（1802）', () => {
+    expect(vietnamEras(1802).map((hit) => eraLabel(hit))).toContain('嘉隆元年');
+  });
+
+  it('保大末年（1944）與阮朝之後', () => {
+    expect(vietnamEras(1944).map((hit) => eraLabel(hit))).toContain('保大19年');
+    expect(vietnamEras(1946)).toEqual([]);
+  });
+
+  it('制度之前無年號', () => {
+    expect(vietnamEras(543)).toEqual([]);
+  });
+});

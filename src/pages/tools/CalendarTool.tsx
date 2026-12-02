@@ -24,6 +24,7 @@ import {
 import { loadEventsAround, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
+import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras } from '../../lib/eras';
 import type { CalSource } from '../../lib/shuorun';
 
 type Mode = 'date' | 'ganzhi';
@@ -141,6 +142,9 @@ export default function CalendarTool() {
   const annals = lunar ? annalsForYear(lunar.year) : null;
   const qinchu = lunar ? qinchuForMonth(lunar.month >= 10 && !lunar.leap ? lunar.year - 1 : lunar.year, lunar.month, lunar.leap) : null;
   const samguk = lunar ? samgukForYear(lunar.year) : null;
+  const jpHits = lunar ? japanEras(lunar.year) : [];
+  const vnHits = lunar ? vietnamEras(lunar.year) : [];
+  const hijri = jdn === null ? null : hijriFromJdn(jdn);
 
   return (
     <ToolShell id="calendar" wide>
@@ -207,6 +211,41 @@ export default function CalendarTool() {
                     </dl>
                   </article>
 
+                  <div className="shuorun-card shuorun-eras">
+                    <div className="shuorun-year__caption">紀元對照 · {astroYearLabel(lunar.year)}<small>回曆為表曆推算 · 佛曆＝西曆＋543 · 檀紀＝西曆＋2333</small></div>
+                    <dl className="shuorun-dl">
+                      <div><dt>佛曆</dt><dd><em>{buddhistYear(lunar.year)}</em> 年</dd></div>
+                      {hijri ? (
+                        <div><dt>回曆</dt><dd><em>{hijri.y}</em> 年 {hijri.m} 月 {hijri.d} 日</dd></div>
+                      ) : null}
+                      {jpHits.length ? (
+                        <div>
+                          <dt>日本</dt>
+                          <dd>
+                            {jpHits.map((hit, index) => (
+                              <span key={`${hit.name}-${hit.start}`}>
+                                {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
+                              </span>
+                            ))}
+                          </dd>
+                        </div>
+                      ) : null}
+                      {vnHits.length ? (
+                        <div>
+                          <dt>越南</dt>
+                          <dd>
+                            {vnHits.map((hit, index) => (
+                              <span key={`${hit.name}-${hit.start}`}>
+                                {index > 0 ? '／' : ''}{eraLabel(hit)}<small>（{hit.monarch}）</small>
+                              </span>
+                            ))}
+                          </dd>
+                        </div>
+                      ) : null}
+                      <div><dt>檀紀</dt><dd><em>{dangiYear(lunar.year)}</em> 年</dd></div>
+                    </dl>
+                  </div>
+
                   <div className="shuorun-card shuorun-year">
                     <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''}（{lunar.ganzhi}年）凡 {yearMonths?.length ?? 12} 月</div>
                     <div className="shuorun-year__scroll">
@@ -252,7 +291,7 @@ export default function CalendarTool() {
 
                   {samguk ? (
                     <div className="shuorun-card shuorun-annals">
-                      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 檀紀{samguk.y + 2333} · 原文照錄</small></div>
+                      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 原文照錄</small></div>
                       <ul className="shuorun-annals__list">
                         {samguk.china.length ? (
                           <li><span>中國</span><p>{samguk.china.join(' · ')}</p></li>
@@ -365,7 +404,11 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
-        <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。卡片並附檀紀（壇君紀元，西元＋2333；西元前57年為檀紀2277年）。《三國遺事》五卷已存本地語料，其記事上溯檀君，多屬神話紀年，未按年表列。</p>
+        <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。《三國遺事》五卷已存本地語料，其記事上溯檀君，多屬神話紀年，未按年表列。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於紀元對照</strong>
+        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日越年號表據維基百科（CC BY-SA 4.0）整理。檀紀＝西曆＋2333。</p>
       </aside>
     </ToolShell>
   );
