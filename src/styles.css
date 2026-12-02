@@ -398,9 +398,9 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-era { margin-right: .35em; color: var(--strong); font-family: var(--font-kai); font-size: 1.8rem; letter-spacing: .02em; }
 .shuorun-coeval__body { display: flex; align-items: baseline; gap: .7rem; padding: .7rem 1.3rem .9rem; }
 .shuorun-coeval__tag { flex: 0 0 auto; color: var(--faint); font-size: .6rem; letter-spacing: .14em; }
-.shuorun-coeval__list { margin: 0; padding: 0; color: var(--muted); font-family: var(--font-kai); font-size: 1.05rem; line-height: 1.9; letter-spacing: .02em; }
+.shuorun-coeval__list { margin: 0; padding: 0; color: var(--strong); font-family: var(--font-kai); font-size: 1.3rem; line-height: 1.85; letter-spacing: .02em; }
 .shuorun-coeval__item { display: inline; }
-.shuorun-coeval__item + .shuorun-coeval__item::before { content: '·'; margin: 0 .55em; color: var(--faint); }
+.shuorun-coeval__item + .shuorun-coeval__item::before { content: '。'; }
 .shuorun-coeval__item small { margin-left: .15em; color: var(--faint); font-family: var(--font-latin); font-size: .68rem; }
 .shuorun-coeval__none { color: var(--faint); font-size: 1.1rem; }
 .shuorun-coeval__hint { display: block; margin-top: .2rem; color: var(--faint); font-size: .56rem; font-weight: 400; letter-spacing: .06em; }
@@ -681,7 +681,7 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .shuorun-card__head strong { font-size: 1.18rem; }
   .shuorun-card__head strong .shuorun-era { font-size: 1.5rem; }
   .shuorun-coeval__body { padding: .6rem 1rem .8rem; }
-  .shuorun-coeval__list, .shuorun-card__head .shuorun-coeval__list { font-size: .95rem; }
+  .shuorun-coeval__list, .shuorun-card__head .shuorun-coeval__list { font-size: 1.05rem; }
   .shuorun-dl { padding: .4rem 1rem .8rem; }
   .shuorun-dl > div { grid-template-columns: 70px 1fr; }
   .shuorun-table th, .shuorun-table td { padding: .45rem .55rem; }

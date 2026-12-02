@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMGUK_MAX, SAMGUK_MIN, samgukForYear, samgukReignYear, samgukReigns } from './samguk';
+import { SAMGUK_MAX, SAMGUK_MIN, samgukForYear, samgukKingTitle, samgukReignYear, samgukReigns } from './samguk';
 
 describe('samguk nianbiao', () => {
   it('covers 前57 (astro -56) through 936', () => {
@@ -95,5 +95,21 @@ describe('三韓王年', () => {
   it('935 新羅敬順王九年，936 表終無王', () => {
     expect(samgukReignYear(935)).toEqual([{ state: '新羅', king: '敬順王傅', ordinal: 9 }]);
     expect(samgukReignYear(936)).toEqual([]);
+  });
+
+  it('500 新羅昭知薨智證即位，兩王並書，王年依表文', () => {
+    expect(samgukReignYear(500)).toEqual([
+      { state: '高句麗', king: '文咨明王羅', ordinal: 9 },
+      { state: '百濟', king: '東城王牟大', ordinal: 22 },
+      { state: '新羅', king: '炤知麻立干', ordinal: 22 },
+      { state: '新羅', king: '智證麻立干王', ordinal: 1 },
+    ]);
+  });
+
+  it('諡號去名諱與即位敘述', () => {
+    expect(samgukKingTitle('敬順王傅')).toBe('敬順王');
+    expect(samgukKingTitle('智證麻立干王')).toBe('智證麻立干');
+    expect(samgukKingTitle('文武王武')).toBe('文武王');
+    expect(samgukKingTitle('東明聖王姓高氏諱朱蒙')).toBe('東明聖王');
   });
 });

@@ -1,5 +1,7 @@
 import eraLists from '../data/era_lists.json';
+import japanTenno from '../data/japan_tenno.json';
 import zhEraTable from '../data/zh_eras.json';
+import { reignYearLabel } from './numeral';
 
 interface ZhEraTable {
   min: number;
@@ -17,10 +19,31 @@ export function zhEraForYear(year: number): string | null {
   return ZH_ERAS.eras[year - ZH_ERAS.min] || null;
 }
 
-export const DANGI_OFFSET = 2333;
-export const dangiYear = (astro: number): number => astro + DANGI_OFFSET;
-
 export const buddhistYear = (astro: number): number => astro + 543;
+
+interface SovereignEntry {
+  name: string;
+  start: number;
+  end: number;
+}
+
+const TENNO = japanTenno as { note: string; realmSwitch: number; sovereigns: SovereignEntry[] };
+
+export const JAPAN_REALM_SWITCH = TENNO.realmSwitch;
+
+export interface JapanSovereignYear {
+  name: string;
+  ordinal: number;
+}
+
+export function japanSovereigns(year: number): JapanSovereignYear[] {
+  return TENNO.sovereigns
+    .filter((entry) => year >= entry.start && year <= entry.end)
+    .map((entry) => ({ name: entry.name, ordinal: year - entry.start + 1 }));
+}
+
+export const japanPolity = (year: number): string => (year < TENNO.realmSwitch ? '大和' : '日本');
+export const japanSovereignTitle = (year: number): string => (year < TENNO.realmSwitch ? '大王' : '天皇');
 
 export interface EraHit {
   name: string;
@@ -60,7 +83,7 @@ export const vietnamEras = (year: number): EraHit[] => findEras(VN, year);
 export const koreanEras = (year: number): EraHit[] => findEras(KR, year);
 
 export function eraLabel(hit: EraHit): string {
-  return `${hit.name}${hit.ordinal === 1 ? '元年' : `${hit.ordinal}年`}`;
+  return `${hit.name}${reignYearLabel(hit.ordinal)}`;
 }
 
 export const HIJRI_MONTHS = [

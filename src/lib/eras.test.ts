@@ -1,18 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, zhEraForYear } from './eras';
+import { buddhistYear, eraLabel, hijriFromJdn, japanEras, japanPolity, japanSovereigns, japanSovereignTitle, vietnamEras, zhEraForYear } from './eras';
 import { jdnFromGregorian, jdnFromJulian } from './shuorun';
 
-describe('佛曆與檀紀', () => {
+describe('佛曆', () => {
   it('佛曆＝西曆＋543', () => {
     expect(buddhistYear(2026)).toBe(2569);
     expect(buddhistYear(1)).toBe(544);
     expect(buddhistYear(-542)).toBe(1);
     expect(buddhistYear(-220)).toBe(323);
-  });
-
-  it('檀紀＝西曆＋2333', () => {
-    expect(dangiYear(-56)).toBe(2277);
-    expect(dangiYear(2026)).toBe(4359);
   });
 });
 
@@ -41,28 +36,38 @@ describe('日本年號', () => {
     expect(hits.map((hit) => eraLabel(hit))).toContain('大化元年');
   });
 
-  it('2020＝令和2年，天皇德仁', () => {
+  it('2020＝令和二年，天皇德仁', () => {
     const hits = japanEras(2020);
     expect(hits).toHaveLength(1);
-    expect(eraLabel(hits[0])).toBe('令和2年');
+    expect(eraLabel(hits[0])).toBe('令和二年');
     expect(hits[0].monarch).toContain('德仁');
   });
 
-  it('2019＝平成31年與令和元年並見', () => {
+  it('2019＝平成三十一年與令和元年並見', () => {
     const labels = japanEras(2019).map((hit) => eraLabel(hit));
-    expect(labels).toContain('平成31年');
+    expect(labels).toContain('平成三十一年');
     expect(labels).toContain('令和元年');
   });
 
-  it('南北朝並立：1336＝建武3年與延元元年', () => {
+  it('南北朝並立：1336＝建武三年與延元元年', () => {
     const labels = japanEras(1336).map((hit) => eraLabel(hit));
-    expect(labels).toContain('建武3年');
+    expect(labels).toContain('建武三年');
     expect(labels).toContain('延元元年');
   });
 
   it('範圍外與年號中斷期無結果', () => {
     expect(japanEras(644)).toEqual([]);
     expect(japanEras(660)).toEqual([]);
+  });
+
+  it('無年號時以大王、天皇在位年計，701 改稱日本', () => {
+    expect(japanSovereigns(500)).toEqual([{ name: '武烈', ordinal: 3 }]);
+    expect(japanPolity(500)).toBe('大和');
+    expect(japanSovereignTitle(500)).toBe('大王');
+    expect(japanSovereigns(700)).toEqual([{ name: '文武', ordinal: 4 }]);
+    expect(japanPolity(700)).toBe('大和');
+    expect(japanPolity(701)).toBe('日本');
+    expect(japanSovereignTitle(701)).toBe('天皇');
   });
 });
 
@@ -102,7 +107,7 @@ describe('越南年號', () => {
   });
 
   it('保大末年（1944）與阮朝之後', () => {
-    expect(vietnamEras(1944).map((hit) => eraLabel(hit))).toContain('保大19年');
+    expect(vietnamEras(1944).map((hit) => eraLabel(hit))).toContain('保大十九年');
     expect(vietnamEras(1946)).toEqual([]);
   });
 

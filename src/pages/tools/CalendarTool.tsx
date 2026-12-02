@@ -29,7 +29,7 @@ import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
 import { CHANGBIAN_MAX, CHANGBIAN_MIN, loadChangbianMeta, loadChangbianYear } from '../../lib/changbian';
 import { YAOLU_MAX, YAOLU_MIN, loadYaoluMeta, loadYaoluYear } from '../../lib/yaolu';
-import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, koreanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
+import { buddhistYear, eraLabel, hijriFromJdn, japanEras, koreanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
 import { searchYearNames, type YearNameHit } from '../../lib/yearNames';
 import { coevalForYear, type CoevalLabel, type CoevalYear } from '../../lib/coeval';
 import { CalendarNavContext, GanzhiText } from '../../components/GanzhiText';
@@ -113,7 +113,7 @@ function EraComparison({ year, jdn }: { year: number; jdn?: number | null }) {
   const zhEra = zhEraForYear(year);
   return (
     <div className="shuorun-card shuorun-eras">
-      <div className="shuorun-year__caption">紀元對照 · {astroYearLabel(year)}<small>{jdn != null ? '回曆為表曆推算 · ' : ''}佛曆＝西曆＋543 · 檀紀＝西曆＋2333</small></div>
+      <div className="shuorun-year__caption">紀元對照 · {astroYearLabel(year)}<small>{jdn != null ? '回曆為表曆推算 · ' : ''}佛曆＝西曆＋543</small></div>
       <dl className="shuorun-dl">
         {zhEra ? <div><dt>中國</dt><dd><span className="shuorun-cn-era">{zhEra}</span></dd></div> : null}
         <div><dt>佛曆</dt><dd><em>{buddhistYear(year)}</em> 年</dd></div>
@@ -156,7 +156,6 @@ function EraComparison({ year, jdn }: { year: number; jdn?: number | null }) {
             </dd>
           </div>
         ) : null}
-        <div><dt>檀紀</dt><dd><em>{dangiYear(year)}</em> 年</dd></div>
       </dl>
     </div>
   );
@@ -218,7 +217,7 @@ function CoevalReigns({ coeval, year }: { coeval: CoevalYear; year: number }) {
   return (
     <article className="shuorun-card shuorun-coeval">
       <div className="shuorun-card__head">
-        <small>{astroYearLabel(year)} · 並立紀年<small className="shuorun-coeval__hint">中國年號、列國紀年、三韓王年、朝鮮日本越南年號</small></small>
+        <small>{astroYearLabel(year)} · 並立紀年<small className="shuorun-coeval__hint">中國年號、列國紀年、日本越南年號、三韓高麗朝鮮王年</small></small>
         <strong>
           {coeval.primary ? <span className="shuorun-era">{coeval.primary.label}</span> : <span className="shuorun-coeval__none">中國紀年未詳</span>}
         </strong>
@@ -886,11 +885,11 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於並立紀年</strong>
-        <p>按年與按日卡片上方以楷體大字列主紀年：秦漢以後取中國年號；秦漢以前無年號，取周王紀年，周亡後取秦君紀年。其下以中號楷體列同時並立之紀年：《史記》十二諸侯年表、六國年表逐年列國紀年，《三國史記》年表之新羅、高句麗、百濟王年，大韓帝國建陽、光武、隆熙年號，以及日本、越南年號。年表原文有紀年者書紀年，紀年未詳者書在位君主；跨國注記與敘事文字不強作紀年，寧闕勿誤。干支紀年（如「歲在甲子」）不重複列為並立紀年。史料正文中屬朔閏表收錄範圍（前221–2200）之干支日，點擊可轉查該干支朔日，懸停示其紀年。</p>
+        <p>按年與按日卡片上方以楷體大字列主紀年：秦漢以後取中國年號；秦漢以前無年號，取周王紀年，周亡後取秦君紀年。其下以中號楷體列同時並立之紀年，次序為中國列國與並立政權、日本、越南、朝鮮半島：《史記》十二諸侯年表、六國年表逐年列國紀年，三國兩晉南北朝、遼金元、南明等並立政權年號，日本年號（無年號者書大王、天皇在位年），越南年號，以及《三國史記》年表之高句麗、百濟、新羅（668年後稱統一新羅）王年、高麗王年、朝鮮（1897年後稱大韓帝國）王年。君主稱謂用諡號、廟號，不加名諱；一歲兩君並立者並書。年表原文有紀年者書紀年，紀年未詳者書在位君主；跨國注記與敘事文字不強作紀年，寧闕勿誤。干支紀年（如「歲在甲子」）不重複列為並立紀年。史料正文中屬朔閏表收錄範圍（前221–2200）之干支日，點擊可轉查該干支朔日，懸停示其紀年。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於紀元對照</strong>
-        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日；按年查詢不繫日，故不列回曆。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日、越、朝鮮年號表據維基百科（CC BY-SA 4.0）整理；朝鮮僅列大韓帝國建陽（1896–1897）、光武（1897–1907）、隆熙（1907–1910）三號。檀紀＝西曆＋2333。</p>
+        <p>佛曆（南傳佛滅紀元）＝西曆＋543，西元前221年為佛曆323年。回曆依表曆（civil tabular，三十年十一閏）自儒略曆622年7月16日紀元元日推算，為曆算值，與觀月定朔之教曆或差一日；按年查詢不繫日，故不列回曆。日本年號自大化元年（645）至令和，凡二百四十八個（含南北朝並立，分裂期並列顯示），按改元西曆年對齊；明治五年以前行舊曆，改元月日僅取年級。越南年號自天德元年（544）至保大二十年（1945），凡一百五十二個（未及使用者不列），亦按改元西曆年對齊。日、越、朝鮮年號表據維基百科（CC BY-SA 4.0）整理；朝鮮僅列大韓帝國建陽（1896–1897）、光武（1897–1907）、隆熙（1907–1910）三號。</p>
       </aside>
     </ToolShell>
   );

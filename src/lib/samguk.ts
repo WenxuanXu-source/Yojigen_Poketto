@@ -11,6 +11,7 @@ export interface SamgukReign {
   king: string;
   start: number;
   end: number;
+  transition: boolean;
 }
 
 export interface SamgukStateYear {
@@ -52,6 +53,8 @@ function accessionName(line: string): string | null {
   return m[1].replace(/^始祖/, '').trim();
 }
 
+const DEATH_RE = /薨|卒|遜|廢|讓|禪/;
+
 function deriveReigns(state: string, si: number): SamgukReign[] {
   const list: SamgukReign[] = [];
   for (const row of data.rows) {
@@ -69,9 +72,15 @@ function deriveReigns(state: string, si: number): SamgukReign[] {
         break;
       }
     }
-    for (const king of found) list.push({ state, king, start: row.y, end: data.endYear });
+    for (const king of found) list.push({ state, king, start: row.y, end: data.endYear, transition: false });
   }
-  for (let i = 0; i < list.length - 1; i++) list[i].end = list[i + 1].start - 1;
+  for (let i = 0; i < list.length - 1; i++) {
+    const next = list[i + 1];
+    list[i].end = next.start - 1;
+    const cell = byYear.get(next.start)?.c[si] ?? [];
+    const accessions = cell.filter((line) => accessionName(line)).length;
+    list[i].transition = accessions === 1 && DEATH_RE.test(cell.join(''));
+  }
   return list;
 }
 
@@ -87,23 +96,28 @@ export interface SamgukReignYear {
   ordinal: number;
 }
 
+const STATE_ORDER = ['高句麗', '百濟', '新羅'];
+
 export function samgukReignYear(astroYear: number): SamgukReignYear[] {
   const result: SamgukReignYear[] = [];
-  for (const state of data.cols.slice(1)) {
-    if (state === '中國') continue;
+  for (const state of STATE_ORDER) {
     const cap = STATE_END[state];
     if (cap !== undefined && astroYear > cap) continue;
     const reigns = samgukReigns[state];
     if (!reigns?.length) continue;
-    let hit: SamgukReign | null = null;
     for (const reign of reigns) {
-      if (reign.start <= astroYear) hit = reign;
-      else break;
+      if (reign.start <= astroYear && (astroYear <= reign.end || (reign.transition && astroYear === reign.end + 1))) {
+        result.push({ state, king: reign.king, ordinal: astroYear - reign.start + 1 });
+      }
     }
-    if (!hit) continue;
-    result.push({ state, king: hit.king, ordinal: astroYear - hit.start + 1 });
   }
   return result;
+}
+
+export function samgukKingTitle(name: string): string {
+  const stripped = name.replace(/^始祖/, '').replace(/麻立干王$/, '麻立干').trim();
+  const match = stripped.match(/^(.+?王)(?:[^\s].*)?$/);
+  return match ? match[1] : stripped;
 }
 
 function kingForYear(state: string, y: number): string | null {
