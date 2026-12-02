@@ -400,6 +400,12 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-table tbody tr:hover { background: var(--accent-soft); }
 .shuorun-table tr.is-current { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .shuorun-table td:nth-child(2) { color: var(--accent-2); }
+.shuorun-annals__list { margin: 0; padding: .4rem 0; list-style: none; }
+.shuorun-annals__list li { display: flex; gap: .8rem; padding: .5rem 1.1rem; border-bottom: 1px solid var(--line); }
+.shuorun-annals__list li:last-child { border-bottom: 0; }
+.shuorun-annals__list span { flex: 0 0 2.6em; color: var(--accent-2); font-family: var(--font-kai); font-size: .82rem; line-height: 1.9; }
+.shuorun-annals__list p { margin: 0; color: var(--text); font-family: var(--font-kai); font-size: .8rem; line-height: 1.9; }
+.shuorun-annals__list small { display: block; color: var(--faint); font-family: var(--font-latin); font-size: .62rem; letter-spacing: .06em; }
 .shuorun-outside { padding: 1.4rem 1.3rem; }
 .shuorun-outside strong { display: block; margin-bottom: .5rem; color: var(--strong); font-family: var(--font-kai); font-size: 1.1rem; font-weight: 400; }
 .shuorun-outside p { margin: 0; color: var(--muted); font-size: .76rem; line-height: 2; }
