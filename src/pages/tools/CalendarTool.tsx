@@ -256,9 +256,45 @@ function EventsPanel({ state, onRetry, scope, emptyText }: { state: EventState; 
 }
 
 function initialMode(): Mode {
-  const tab = new URLSearchParams(window.location.search).get('tab');
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('q')) return 'year';
+  const tab = params.get('tab');
   return tab === 'year' || tab === 'ganzhi' ? tab : 'date';
 }
+
+interface InitialYearQuery {
+  era: 'ce' | 'bce';
+  yearText: string;
+  query: string;
+  hits: YearNameHit[];
+  note: string;
+}
+
+function initialYearQuery(): InitialYearQuery {
+  const query = typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('q') ?? '').trim();
+  const fallback: InitialYearQuery = {
+    era: 'ce',
+    yearText: String(new Date().getFullYear()),
+    query,
+    hits: [],
+    note: '',
+  };
+  if (!query) return fallback;
+  const result = searchYearNames(query);
+  if (result.hits.length === 1 && !result.requiresPick) {
+    const hit = result.hits[0];
+    return {
+      era: hit.year < 1 ? 'bce' : 'ce',
+      yearText: String(hit.year < 1 ? 1 - hit.year : hit.year),
+      query,
+      hits: [],
+      note: `已定位至 ${hit.label} · ${astroYearLabel(hit.year)}${hit.note ? `（${hit.note}）` : ''}。`,
+    };
+  }
+  return { ...fallback, hits: result.hits, note: result.note };
+}
+
+const INITIAL_YEAR_QUERY = initialYearQuery();
 
 export default function CalendarTool() {
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -270,14 +306,14 @@ export default function CalendarTool() {
   const [gzIndex, setGzIndex] = useState(0);
   const [fromText, setFromText] = useState(String(CAL_MIN_YEAR));
   const [toText, setToText] = useState('2024');
-  const [qEra, setQEra] = useState<'ce' | 'bce'>('ce');
-  const [qYearText, setQYearText] = useState(String(new Date().getFullYear()));
+  const [qEra, setQEra] = useState<'ce' | 'bce'>(INITIAL_YEAR_QUERY.era);
+  const [qYearText, setQYearText] = useState(INITIAL_YEAR_QUERY.yearText);
   const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
   const [retryTick, setRetryTick] = useState(0);
   const [chunqiu, setChunqiu] = useState<ChunqiuYear | null>(null);
-  const [nameQuery, setNameQuery] = useState('');
-  const [nameHits, setNameHits] = useState<YearNameHit[]>([]);
-  const [nameNote, setNameNote] = useState('');
+  const [nameQuery, setNameQuery] = useState(INITIAL_YEAR_QUERY.query);
+  const [nameHits, setNameHits] = useState<YearNameHit[]>(INITIAL_YEAR_QUERY.hits);
+  const [nameNote, setNameNote] = useState(INITIAL_YEAR_QUERY.note);
 
   const parsedYear = parseYear(yearText);
   const astroYear = parsedYear === null ? null : era === 'bce' ? 1 - parsedYear : parsedYear;
