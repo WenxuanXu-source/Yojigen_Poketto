@@ -26,6 +26,7 @@ import { loadEventsRange, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
+import { CHANGBIAN_MAX, CHANGBIAN_MIN, loadChangbianMeta, loadChangbianYear, type ChangbianMeta, type ChangbianYear } from '../../lib/changbian';
 import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
 import { searchYearNames, type YearNameHit } from '../../lib/yearNames';
 import type { CalSource } from '../../lib/shuorun';
@@ -182,6 +183,33 @@ function SamgukCard({ samguk }: { samguk: SamgukData }) {
   );
 }
 
+type ChangbianStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+function ChangbianCard({ year, era, data, meta, status }: { year: number; era: string | null; data: ChangbianYear | null; meta: ChangbianMeta | null; status: ChangbianStatus }) {
+  const gap = meta?.gaps.find((item) => year >= item.from && year <= item.to) ?? null;
+  return (
+    <div className="shuorun-card shuorun-annals changbian-card">
+      <div className="shuorun-year__caption">續資治通鑑長編 · {era ?? astroYearLabel(year)}<small>宋李燾撰 · 四庫全書本 · 原文照錄</small></div>
+      {status === 'loading' ? <p className="shuorun-hint changbian-gap">長編此年文字載入中…</p> : null}
+      {status === 'error' ? <p className="shuorun-hint changbian-gap">長編資料載入失敗，請稍後再試。</p> : null}
+      {status === 'ready' && data ? (
+        <>
+          {data.n ? <p className="changbian-note">{data.n}</p> : null}
+          {data.s.map((seg) => (
+            <details className="chunqiu-block changbian-vol" key={`${seg.v}-${seg.e}`} open>
+              <summary>卷{seg.v} · {seg.e}<small>{seg.a.length} 行</small></summary>
+              <ChunqiuText text={seg.a.join('\n')} />
+            </details>
+          ))}
+        </>
+      ) : null}
+      {status === 'ready' && !data ? (
+        <p className="shuorun-hint changbian-gap">{gap ? `此年長編原闕（${gap.text}）。` : '此年長編無存。'}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function ChunqiuText({ text }: { text: string }) {
   return (
     <div className="chunqiu-text">
@@ -311,6 +339,9 @@ export default function CalendarTool() {
   const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
   const [retryTick, setRetryTick] = useState(0);
   const [chunqiu, setChunqiu] = useState<ChunqiuYear | null>(null);
+  const [changbian, setChangbian] = useState<ChangbianYear | null>(null);
+  const [changbianMeta, setChangbianMeta] = useState<ChangbianMeta | null>(null);
+  const [changbianStatus, setChangbianStatus] = useState<ChangbianStatus>('idle');
   const [nameQuery, setNameQuery] = useState(INITIAL_YEAR_QUERY.query);
   const [nameHits, setNameHits] = useState<YearNameHit[]>(INITIAL_YEAR_QUERY.hits);
   const [nameNote, setNameNote] = useState(INITIAL_YEAR_QUERY.note);
@@ -391,6 +422,34 @@ export default function CalendarTool() {
       })
       .catch(() => {
         if (!cancelled) setChunqiu(null);
+      });
+    return () => { cancelled = true; };
+  }, [mode, qAstro]);
+
+  useEffect(() => {
+    if (mode !== 'year' || qAstro === null || qAstro < CHANGBIAN_MIN || qAstro > CHANGBIAN_MAX) {
+      setChangbian(null);
+      setChangbianStatus('idle');
+      return;
+    }
+    let cancelled = false;
+    setChangbian(null);
+    setChangbianStatus('loading');
+    loadChangbianMeta()
+      .then(async (meta) => {
+        if (cancelled) return;
+        setChangbianMeta(meta);
+        if (meta.empty.includes(qAstro)) {
+          setChangbianStatus('ready');
+          return;
+        }
+        const rec = await loadChangbianYear(qAstro);
+        if (cancelled) return;
+        setChangbian(rec);
+        setChangbianStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setChangbianStatus('error');
       });
     return () => { cancelled = true; };
   }, [mode, qAstro]);
@@ -592,7 +651,7 @@ export default function CalendarTool() {
                 </div>
               ) : null}
             </div>
-            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
+            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）、《資治通鑑》史事（前403–959）與《續資治通鑑長編》（960–1100，闕卷闕年依原書注明）按年並列。範圍外僅列年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
           </section>
 
           <section className="shuorun-result">
@@ -613,6 +672,9 @@ export default function CalendarTool() {
               {chunqiu ? <ChunqiuCard rec={chunqiu} /> : null}
               {yearAnnals ? <AnnalsCard annals={yearAnnals} /> : null}
               {yearSamguk ? <SamgukCard samguk={yearSamguk} /> : null}
+              {qAstro !== null && qAstro >= CHANGBIAN_MIN && qAstro <= CHANGBIAN_MAX && changbianStatus !== 'idle' ? (
+                <ChangbianCard year={qAstro} era={yearEra} data={changbian} meta={changbianMeta} status={changbianStatus} />
+              ) : null}
             </div>
 
             <EventsPanel state={events} onRetry={retry} scope="year" emptyText="此年未檢索到《資治通鑑》史事（或此年不在其紀事範圍）。" />
@@ -677,6 +739,10 @@ export default function CalendarTool() {
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
         <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。《三國遺事》五卷已存本地語料，其記事上溯檀君，多屬神話紀年，未按年表列。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於續資治通鑑長編</strong>
+        <p>《續資治通鑑長編》五百二十卷（宋李燾撰）記事自建隆元年（960）至元符三年（1100），原文取自維基文庫四庫全書本（卷一、卷二十五及八十八卷兼用加標點轉錄本，CC BY-SA 4.0）。今存五百一十四卷，卷一百四十一、一百八十、三百二、三百五十九、三百六十六、三百八十三原缺；卷二百十、四百八十五注原本並闕（治平四年四月至熙寧三年三月、元祐八年七月至紹聖四年三月），故熙寧元年、二年及紹聖元年至三年無文。徽宗朝（1101–1127）不在此本。四庫本罕用字依維基文庫 SKchar 表轉錄，無對應者作「□」；文中夾注以小字原樣並列。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於中國年號</strong>
