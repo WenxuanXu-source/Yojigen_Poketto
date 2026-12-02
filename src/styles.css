@@ -379,6 +379,16 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-field__split select { border-right: 0; }
 .shuorun-hint { margin: 0; color: var(--faint); font-size: .62rem; line-height: 1.9; }
 .shuorun-count { padding-bottom: .65rem; color: var(--accent-2); font-size: .72rem; }
+.shuorun-name { display: flex; flex-direction: column; gap: .55rem; }
+.shuorun-name__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }
+.shuorun-name__field input { width: 310px; font-family: var(--font-kai); letter-spacing: .04em; }
+.shuorun-name__go { height: 38px; padding: 0 1rem; border: 1px solid var(--line-strong); background: var(--bg-2); color: var(--text); font-family: var(--font-kai); font-size: .9rem; cursor: pointer; }
+.shuorun-name__go:hover { border-color: var(--accent-2); color: var(--accent-2); }
+.shuorun-name__hits { display: flex; flex-wrap: wrap; gap: .5rem; }
+.shuorun-name__hit { display: flex; flex-direction: column; gap: .2rem; padding: .5rem .8rem; border: 1px solid var(--line-strong); background: var(--bg-2); color: var(--text); text-align: left; cursor: pointer; }
+.shuorun-name__hit strong { color: var(--strong); font-family: var(--font-kai); font-size: 1rem; font-weight: 400; }
+.shuorun-name__hit span { color: var(--faint); font-size: .66rem; }
+.shuorun-name__hit:hover { border-color: var(--accent-2); }
 .shuorun-result { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 1.2rem; align-items: start; }
 .shuorun-main { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; }
 .shuorun-card { border: 1px solid var(--line-strong); background: var(--elevated); }
@@ -599,6 +609,9 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .shuorun-query__row { gap: .55rem; }
   .segmented button { padding: .5rem .7rem; }
   .shuorun-field input[type="number"] { width: 88px; }
+  .shuorun-name__field { flex: 1 1 100%; }
+  .shuorun-name__field input { width: 100%; }
+  .shuorun-name__go { width: 100%; }
   .shuorun-card__head { padding: .9rem 1rem; }
   .shuorun-card__head strong { font-size: 1.18rem; }
   .shuorun-card__head strong .shuorun-era { font-size: 1.5rem; }

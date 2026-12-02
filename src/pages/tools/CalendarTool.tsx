@@ -27,6 +27,7 @@ import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbi
 import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
 import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
+import { searchYearNames, type YearNameHit } from '../../lib/yearNames';
 import type { CalSource } from '../../lib/shuorun';
 
 type Mode = 'date' | 'ganzhi' | 'year';
@@ -274,6 +275,9 @@ export default function CalendarTool() {
   const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
   const [retryTick, setRetryTick] = useState(0);
   const [chunqiu, setChunqiu] = useState<ChunqiuYear | null>(null);
+  const [nameQuery, setNameQuery] = useState('');
+  const [nameHits, setNameHits] = useState<YearNameHit[]>([]);
+  const [nameNote, setNameNote] = useState('');
 
   const parsedYear = parseYear(yearText);
   const astroYear = parsedYear === null ? null : era === 'bce' ? 1 - parsedYear : parsedYear;
@@ -292,6 +296,7 @@ export default function CalendarTool() {
   const qAstro = qParsed === null ? null : qEra === 'bce' ? 1 - qParsed : qParsed;
   const yearGz = qAstro === null ? '' : ganzhiOfYear(qAstro);
   const yearEra = qAstro === null ? null : zhEraForYear(qAstro);
+  const yearKing = chunqiu && chunqiu.y === qAstro ? `魯${chunqiuYearLabel(chunqiu)}` : null;
   const yearMonths = useMemo(
     () => (qAstro === null || qAstro < CAL_MIN_YEAR || qAstro > CAL_MAX_YEAR ? null : lunarYearMonths(qAstro)),
     [qAstro],
@@ -383,6 +388,20 @@ export default function CalendarTool() {
 
   const openHit = (hit: ShuoHit) => openJdn(hit.jdn);
   const retry = () => setRetryTick((value) => value + 1);
+
+  const chooseNameHit = (hit: YearNameHit) => {
+    setQEra(hit.year < 1 ? 'bce' : 'ce');
+    setQYearText(String(hit.year < 1 ? 1 - hit.year : hit.year));
+    setNameHits([]);
+    setNameNote(`已定位至 ${hit.label} · ${astroYearLabel(hit.year)}${hit.note ? `（${hit.note}）` : ''}。`);
+  };
+
+  const submitNameQuery = () => {
+    const result = searchYearNames(nameQuery);
+    setNameHits(result.hits);
+    setNameNote(result.note);
+    if (result.hits.length === 1 && !result.requiresPick) chooseNameHit(result.hits[0]);
+  };
 
   const monthEntry = lunar ? lunar.months.find((item) => jdn !== null && jdn >= item.start && jdn < item.start + item.days) ?? null : null;
   const julianDate: CalendarDate | null = jdn === null ? null : julianFromJdn(jdn);
@@ -506,9 +525,38 @@ export default function CalendarTool() {
                   <input type="number" inputMode="numeric" min={1} max={qEra === 'bce' ? 9999 : CAL_MAX_YEAR} value={qYearText} onChange={(event) => setQYearText(event.target.value)} aria-label="按年查詢年份" />
                 </div>
               </label>
-              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}${yearEra ? ` · ${yearEra}` : ''}（${yearGz}年）`}</span>
+              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}${yearEra ? ` · ${yearEra}` : ''}${yearKing ? ` · ${yearKing}` : ''}（${yearGz}年）`}</span>
             </div>
-            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。</p>
+            <div className="shuorun-name">
+              <div className="shuorun-name__row">
+                <label className="shuorun-field shuorun-name__field">
+                  <span>年號／王年</span>
+                  <input
+                    type="text"
+                    value={nameQuery}
+                    onChange={(event) => { setNameQuery(event.target.value); setNameHits([]); setNameNote(''); }}
+                    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submitNameQuery(); } }}
+                    placeholder="例：貞觀元年、天寶十四載、魯昭公元年"
+                    aria-label="年號或王年查詢"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </label>
+                <button type="button" className="shuorun-name__go" onClick={submitNameQuery}>查年號</button>
+              </div>
+              {nameNote ? <p className="shuorun-hint">{nameNote}</p> : null}
+              {nameHits.length ? (
+                <div className="shuorun-name__hits">
+                  {nameHits.map((hit) => (
+                    <button type="button" key={`${hit.year}-${hit.label}`} className="shuorun-name__hit" onClick={() => chooseNameHit(hit)}>
+                      <strong>{hit.label}</strong>
+                      <span>{astroYearLabel(hit.year)}{hit.note ? ` · ${hit.note}` : ''}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
           </section>
 
           <section className="shuorun-result">
@@ -521,7 +569,7 @@ export default function CalendarTool() {
               ) : (
                 <article className="shuorun-card shuorun-outside">
                   <strong>{qAstro === null ? '請輸入有效年份' : '此年不在朔閏表收錄範圍'}</strong>
-                  <p>{qAstro === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前221年（秦王政二十六年）至西元2200年。此範圍外按年仍可查《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）。'}</p>
+                  <p>{qAstro === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前221年（秦王政二十六年）至西元2200年。此範圍外按年仍可查《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）。'}</p>
                 </article>
               )}
 
