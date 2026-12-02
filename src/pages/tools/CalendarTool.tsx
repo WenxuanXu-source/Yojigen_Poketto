@@ -252,7 +252,7 @@ export default function CalendarTool() {
 
                   {samguk ? (
                     <div className="shuorun-card shuorun-annals">
-                      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 原文照錄</small></div>
+                      <div className="shuorun-year__caption">三國史記年表 · {astroYearLabel(samguk.y)}（{samguk.gz}）<small>金富軾 · 檀紀{samguk.y + 2333} · 原文照錄</small></div>
                       <ul className="shuorun-annals__list">
                         {samguk.china.length ? (
                           <li><span>中國</span><p>{samguk.china.join(' · ')}</p></li>
@@ -365,7 +365,7 @@ export default function CalendarTool() {
       </aside>
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
-        <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。</p>
+        <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。卡片並附檀紀（壇君紀元，西元＋2333；西元前57年為檀紀2277年）。《三國遺事》五卷已存本地語料，其記事上溯檀君，多屬神話紀年，未按年表列。</p>
       </aside>
     </ToolShell>
   );
