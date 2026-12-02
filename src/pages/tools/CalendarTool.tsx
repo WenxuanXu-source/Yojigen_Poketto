@@ -22,12 +22,19 @@ import {
   type ShuoHit,
 } from '../../lib/shuorun';
 import { loadEventsAround, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
+import type { CalSource } from '../../lib/shuorun';
 
 type Mode = 'date' | 'ganzhi';
 type CalKind = 'julian' | 'gregorian';
 
 const EVENT_RADIUS = 30;
 const GANZHI_LIST = Array.from({ length: 60 }, (_, index) => ganzhiName(index));
+const SRC_NOTE: Record<CalSource, string> = {
+  hzx: '秦曆·李忠林復原（存疑）',
+  yin: '漢曆·陳垣殷曆（存疑）',
+  tpy: '張培瑜表',
+};
+const SRC_SHORT: Record<CalSource, string> = { hzx: '秦復原', yin: '殷曆', tpy: '張表' };
 const LUNAR_DAYS = [
   '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
   '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
@@ -69,7 +76,7 @@ export default function CalendarTool() {
   const effectiveDay = Math.min(day, maxDay);
 
   const jdn = useMemo(() => {
-    if (astroYear === null) return null;
+    if (astroYear === null || astroYear < CAL_MIN_YEAR || astroYear > CAL_MAX_YEAR) return null;
     return calKind === 'julian' ? jdnFromJulian(astroYear, month, effectiveDay) : jdnFromGregorian(astroYear, month, effectiveDay);
   }, [astroYear, calKind, month, effectiveDay]);
 
@@ -123,7 +130,7 @@ export default function CalendarTool() {
     setMode('date');
   };
 
-  const monthEntry = lunar ? lunar.months.find((item) => item.m === lunar.month && item.leap === lunar.leap) : null;
+  const monthEntry = lunar ? lunar.months.find((item) => jdn !== null && jdn >= item.start && jdn < item.start + item.days) ?? null : null;
   const julianDate: CalendarDate | null = jdn === null ? null : julianFromJdn(jdn);
   const gregorianDate: CalendarDate | null = jdn === null ? null : gregorianFromJdn(jdn);
   const shuoJdn = monthEntry ? monthEntry.start : null;
@@ -152,7 +159,7 @@ export default function CalendarTool() {
                     <option value="ce">公元</option>
                     <option value="bce">公元前</option>
                   </select>
-                  <input type="number" inputMode="numeric" min={1} max={era === 'bce' ? 2100 : CAL_MAX_YEAR} value={yearText} onChange={(event) => setYearText(event.target.value)} aria-label="年份" />
+                  <input type="number" inputMode="numeric" min={1} max={era === 'bce' ? 221 : CAL_MAX_YEAR} value={yearText} onChange={(event) => setYearText(event.target.value)} aria-label="年份" />
                 </div>
               </label>
               <label className="shuorun-field">
@@ -169,7 +176,7 @@ export default function CalendarTool() {
               </label>
               <button className="button button--quiet" type="button" onClick={goToday}><Sun size={14} /> 今天</button>
             </div>
-            <p className="shuorun-hint">儒略曆用於一五八二年以前的西方日期；西曆（格里曆）於一五八二年十月十五日啟用，此前按推算值顯示。查詢範圍：朔閏表西元前105年—西元2200年。</p>
+            <p className="shuorun-hint">儒略曆用於一五八二年以前的西方日期；西曆（格里曆）於一五八二年十月十五日啟用，此前按推算值顯示。查詢範圍：西元前221年—西元2200年。前221至前105年為古曆復原層（秦用李忠林復原、漢用陳垣所據殷曆），與出土簡牘有±1日及閏位之差，並列存疑。</p>
           </section>
 
           <section className="shuorun-result">
@@ -178,7 +185,7 @@ export default function CalendarTool() {
                 <>
                   <article className="shuorun-card">
                     <div className="shuorun-card__head">
-                      <small>{astroYearLabel(lunar.year)} · 中國曆</small>
+                      <small>{astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''} · 中國曆 · {SRC_NOTE[lunar.source ?? 'tpy']}</small>
                       <strong>{lunar.ganzhi}年（{lunar.zodiac}）{monthName(lunar.month, lunar.leap)}{lunarDayName(lunar.day)}</strong>
                     </div>
                     <dl className="shuorun-dl">
@@ -196,18 +203,19 @@ export default function CalendarTool() {
                   </article>
 
                   <div className="shuorun-card shuorun-year">
-                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}（{lunar.ganzhi}年）凡 {yearMonths?.length ?? 12} 月</div>
+                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''}（{lunar.ganzhi}年）凡 {yearMonths?.length ?? 12} 月</div>
                     <div className="shuorun-year__scroll">
                       <table className="shuorun-table">
-                        <thead><tr><th>月</th><th>朔日干支</th><th>儒略曆</th><th>西曆</th><th>日數</th></tr></thead>
+                        <thead><tr><th>月</th><th>朔日干支</th><th>儒略曆</th><th>西曆</th><th>日數</th><th>來源</th></tr></thead>
                         <tbody>
                           {lunar.months.map((item) => (
-                            <tr key={`${item.m}-${item.leap}`} className={item.m === lunar.month && item.leap === lunar.leap ? 'is-current' : ''}>
+                            <tr key={item.start} className={monthEntry !== null && item.start === monthEntry.start ? 'is-current' : ''}>
                               <td>{monthName(item.m, item.leap)}</td>
                               <td>{ganzhiOfJdn(item.start)}</td>
                               <td>{formatDate(julianFromJdn(item.start))}</td>
                               <td>{formatDate(gregorianFromJdn(item.start))}</td>
                               <td>{item.days} 日</td>
+                              <td>{SRC_SHORT[item.source ?? 'tpy']}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -218,7 +226,7 @@ export default function CalendarTool() {
               ) : (
                 <article className="shuorun-card shuorun-outside">
                   <strong>{astroYear === null ? '請輸入有效年份' : '此日期不在朔閏表收錄範圍'}</strong>
-                  <p>{astroYear === null ? '年份需為正整數，或切換公元／公元前。' : '朔閏表自西元前105年（漢武帝太初改曆前後）至西元2200年。若日期在此前的春秋戰國秦漢之交，仍可在右側查看《資治通鑑》以年為單位的紀年史事。'}</p>
+                  <p>{astroYear === null ? '年份需為正整數，或切換公元／公元前。' : `朔閏表自西元前221年（秦王政二十六年）至西元2200年。前221至前105年為古曆復原層（秦曆、殷曆二說並列，存疑）；此範圍外可於右側查看《資治通鑑》以年為單位的紀年史事。`}</p>
                 </article>
               )}
             </div>
@@ -263,7 +271,7 @@ export default function CalendarTool() {
             </div>
             <div className="shuorun-query__row">
               <label className="shuorun-field">
-                <span>起年（負數為公元前）</span>
+                <span>起年（天文年，前221=−220）</span>
                 <input type="number" inputMode="numeric" value={fromText} onChange={(event) => setFromText(event.target.value)} aria-label="起始年份" />
               </label>
               <label className="shuorun-field">
@@ -279,11 +287,11 @@ export default function CalendarTool() {
               <p className="shuorun-hits-empty">此範圍內沒有以{ganzhiName(gzIndex)}日為朔的月份。試放寬年份或改選干支。</p>
             ) : (
               visibleHits.map((hit) => (
-                <button className="shuorun-hit" type="button" key={`${hit.year}-${hit.month}-${hit.leap}`} onClick={() => openHit(hit)}>
+                <button className="shuorun-hit" type="button" key={hit.jdn} onClick={() => openHit(hit)}>
                   <span className="shuorun-hit__gz">{ganzhiName(gzIndex)}朔</span>
                   <span>儒略曆 {formatDate(julianFromJdn(hit.jdn))}</span>
                   <span className="shuorun-hit__meta">西曆 {formatDate(gregorianFromJdn(hit.jdn))}</span>
-                  <span className="shuorun-hit__meta">{astroYearLabel(hit.year)} {monthName(hit.month, hit.leap)} · {hit.days === 30 ? '大' : '小'}</span>
+                  <span className="shuorun-hit__meta">{astroYearLabel(hit.year)} {monthName(hit.month, hit.leap)} · {hit.days === 30 ? '大' : hit.days === 29 ? '小' : `${hit.days}日`}</span>
                 </button>
               ))
             )}
@@ -295,11 +303,11 @@ export default function CalendarTool() {
 
       <aside className="tool-note">
         <strong>關於朔閏表</strong>
-        <p>朔閏依張培瑜《三千五百年曆日天象》等研究復原之曆表（經 ytliu0/ChineseCalendar，GPL-3.0）整理，上溯《二十史朔閏表》傳統；西元前105年至2200年間各月朔日干支、大小月與閏月皆可互查。各代實行曆法與復原推算偶有差池，干支朔與史籍所記或差一二日。</p>
+        <p>朔閏分三層：西元前221至前105年為古曆復原層——秦依李忠林（2012）三分段四分術復原（顓頊曆系），漢高帝元年至元封六年依陳垣《二十史朔閏表》所據殷曆推算；前105年起依張培瑜《三千五百年曆日天象》（經 ytliu0/ChineseCalendar，GPL-3.0）整理。古層與出土簡牘（張家山、銀雀山等）逐月比對，干支多合而偶差一日、閏位亦有不同（殷曆閏在歲末、實曆多後九月），故秦漢之際朔閏二說並列，覽者自行斟酌。各代實行曆法與復原推算偶有差池，干支朔與史籍所記或差一二日。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於史事檢索</strong>
-        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。查詢日的前後三十日內若有史事，於右欄列出原文、卷次與紀年；西元前105年以前朔閏未收，該段史事僅以紀年定位，標註「據年」。</p>
+        <p>檢索範圍為《資治通鑑》全書所紀（西元前403年至959年），原文取自維基文庫（CC BY-SA 4.0）。查詢日的前後三十日內若有史事，於右欄列出原文、卷次與紀年；早於古曆復原層（西元前221年）的史事僅以紀年定位，標註「據年」。</p>
       </aside>
     </ToolShell>
   );

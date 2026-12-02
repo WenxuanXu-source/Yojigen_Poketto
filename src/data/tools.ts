@@ -97,7 +97,7 @@ export const tools: ToolDefinition[] = [
     id: 'calendar',
     name: '朔閏表',
     english: 'New Moon & Leap-Month Table',
-    description: '西元前105年至2200年的朔閏干支表，儒略曆、西曆互查，並檢索《資治通鑑》同期史事原文。',
+    description: '西元前221年至2200年的朔閏干支表：秦漢古曆復原（李忠林、陳垣殷曆）與張培瑜表並列，儒略曆、西曆互查，並檢索《資治通鑑》同期史事原文。',
     path: '/tools/calendar',
     category: '時間',
     icon: CalendarDays,

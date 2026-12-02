@@ -101,8 +101,31 @@ describe('lunar calendar', () => {
 
   it('returns null outside table coverage', () => {
     expect(lunarFromJdn(jdnFromGregorian(3000, 1, 1))).toBeNull();
-    expect(lunarFromJdn(jdnFromJulian(-110, 1, 1))).toBeNull();
-    expect(lunarYearMonths(-105)).toBeNull();
+    expect(lunarFromJdn(jdnFromJulian(-221, 6, 1))).toBeNull(); // 古曆層首月前221-10-31前
+    expect(lunarYearMonths(-221)).toBeNull();
+  });
+
+  it('covers the ancient layer from 秦王政二十六年', () => {
+    const months = lunarYearMonths(-220)!; // 秦王政二十六年，十月起
+    expect(months.length).toBeGreaterThanOrEqual(12);
+    expect(months[0].m).toBe(10);
+    const lunar = lunarFromJdn(jdnFromJulian(-206, 11, 14))!; // 漢元年十月丁亥（前207）
+    expect(lunar.eraLabel).toBe('漢高祖元年');
+    expect(lunar.month).toBe(10);
+    expect(lunar.day).toBe(1);
+    expect(ganzhiOfJdn(lunar.months[0].start)).toBe('丁亥');
+    expect(lunar.source).toBe('yin');
+  });
+
+  it('joins the Yin layer to 張培瑜 at 前105', () => {
+    const seam = lunarFromJdn(jdnFromJulian(-104, 2, 5))!; // 庚子 正月朔（張表）
+    expect(seam.month).toBe(1);
+    expect(seam.source).toBe('tpy');
+    const before = lunarFromJdn(jdnFromJulian(-104, 2, 5) - 1)!; // 前一日屬古層閏十一月
+    expect(before.source).toBe('yin');
+    expect(before.leap).toBe(true);
+    expect(before.month).toBe(11);
+    expect(before.day).toBe(before.monthDays);
   });
 
   it('month sizes sum to the lunar year length', () => {
@@ -117,6 +140,13 @@ describe('lunar calendar', () => {
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].year).toBe(806);
     expect(hits.some((hit) => hit.month === 1 && !hit.leap)).toBe(true);
+  });
+
+  it('finds ancient-layer 朔 dates by ganzhi', () => {
+    const hits = findShuoByGanzhi(ganzhiIndexFromName('丁亥'), -206, -205);
+    expect(hits.some((hit) => hit.year === -205 && hit.month === 10 && !hit.leap)).toBe(true);
+    const seamHits = findShuoByGanzhi(ganzhiIndexFromName('庚子'), -104, -104);
+    expect(seamHits.some((hit) => hit.month === 1)).toBe(true); // 張表正月庚子
   });
 });
 

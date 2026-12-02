@@ -1,7 +1,32 @@
 import rowsJson from '../data/shuorun.json';
+import ancientJson from '../data/shuorun_ancient.json';
 
-export const CAL_MIN_YEAR = -104; // astronomical year, = 前105年
+export const CAL_MIN_YEAR = -220; // 秦王政二十六年（前221），古曆層起始
 export const CAL_MAX_YEAR = 2200;
+
+export type CalSource = 'hzx' | 'yin' | 'tpy';
+
+interface AncientFile {
+  note: string;
+  sources: Record<string, string>;
+  months: [number, number, number, number, number, number, string][];
+}
+
+const ancient = ancientJson as unknown as AncientFile;
+export const ANCIENT_NOTE = ancient.note;
+export const ANCIENT_SOURCES = ancient.sources;
+
+// [startJdn, days, rowYear, month, leap, src(0=hzx 秦 1=yin 漢), eraLabel]
+const ANCIENT: AncientFile['months'] = ancient.months;
+const ANCIENT_BY_YEAR = new Map<number, AncientFile['months']>();
+for (const m of ANCIENT) {
+  let list = ANCIENT_BY_YEAR.get(m[2]);
+  if (!list) {
+    list = [];
+    ANCIENT_BY_YEAR.set(m[2], list);
+  }
+  list.push(m);
+}
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
@@ -93,7 +118,7 @@ export function monthName(m: number, leap: boolean): string {
   return (leap ? '閏' : '') + MONTH_NAMES[m - 1] + '月';
 }
 
-export interface LunarMonth { m: number; leap: boolean; start: number; days: number }
+export interface LunarMonth { m: number; leap: boolean; start: number; days: number; source?: CalSource }
 
 const rows = rowsJson as number[][];
 
@@ -120,9 +145,31 @@ function allMonths(): LunarMonth[][] {
   return cachedMonths;
 }
 
+function tpyFirstJdn(): number {
+  return hybdridJdnOfDec31(rows[0][0] - 1) + rows[0][1];
+}
+
+function ancientYearMonths(astroYear: number): LunarMonth[] | null {
+  if (astroYear === rows[0][0]) {
+    // 接縫年（前105 元封六年）：古層十月..閏十一月 + 張表正月..十二月，並列
+    const yinPart = (ANCIENT_BY_YEAR.get(astroYear) || []).map<LunarMonth>((m) => ({
+      m: m[3], leap: !!m[4], start: m[0], days: m[1], source: m[5] === 0 ? 'hzx' : 'yin',
+    }));
+    const tpyPart = buildYearMonths(rows[0]).map<LunarMonth>((mm) => ({ ...mm, source: 'tpy' }));
+    return [...yinPart, ...tpyPart].sort((a, b) => a.start - b.start);
+  }
+  const list = ANCIENT_BY_YEAR.get(astroYear);
+  if (!list) return null;
+  return list.map<LunarMonth>((m) => ({
+    m: m[3], leap: !!m[4], start: m[0], days: m[1], source: m[5] === 0 ? 'hzx' : 'yin',
+  }));
+}
+
 export function lunarYearMonths(astroYear: number): LunarMonth[] | null {
-  const idx = astroYear - CAL_MIN_YEAR;
-  if (idx < 0 || idx >= rows.length) return null;
+  if (astroYear < CAL_MIN_YEAR) return null;
+  if (astroYear <= rows[0][0]) return ancientYearMonths(astroYear);
+  const idx = astroYear - rows[0][0];
+  if (idx >= rows.length) return null;
   return allMonths()[idx];
 }
 
@@ -135,13 +182,44 @@ export interface LunarDate {
   day: number;
   monthDays: number;
   months: LunarMonth[];
+  eraLabel?: string;
+  source?: CalSource;
+}
+
+function ancientFromJdn(jdn: number): LunarDate | null {
+  let lo = 0;
+  let hi = ANCIENT.length - 1;
+  if (jdn < ANCIENT[0][0] || jdn >= tpyFirstJdn()) return null;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (ANCIENT[mid][0] <= jdn) lo = mid;
+    else hi = mid - 1;
+  }
+  const [start, days, year, month, leap, src, label] = ANCIENT[lo];
+  const months = ancientYearMonths(year) || [];
+  return {
+    year,
+    ganzhi: yearGanzhi(year),
+    zodiac: yearZodiac(year),
+    month,
+    leap: !!leap,
+    day: jdn - start + 1,
+    monthDays: days,
+    months,
+    eraLabel: label || undefined,
+    source: src === 0 ? 'hzx' : 'yin',
+  };
 }
 
 export function lunarFromJdn(jdn: number): LunarDate | null {
+  if (jdn < tpyFirstJdn()) return ancientFromJdn(jdn);
   const table = allMonths();
   let lo = 0;
   let hi = table.length - 1;
-  if (jdn < table[0][0].start || jdn >= table[hi][0].start + rows[hi][15]) return null;
+  if (jdn < table[0][0].start || jdn >= table[hi][0].start + rows[hi][15]) {
+    if (jdn < table[0][0].start) return ancientFromJdn(jdn);
+    return null;
+  }
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
     if (table[mid][0].start <= jdn) lo = mid;
@@ -159,7 +237,8 @@ export function lunarFromJdn(jdn: number): LunarDate | null {
     leap: month.leap,
     day: jdn - month.start + 1,
     monthDays: month.days,
-    months,
+    months: year === rows[0][0] ? ancientYearMonths(year) || months : months,
+    source: 'tpy',
   };
 }
 
@@ -169,15 +248,25 @@ export function findShuoByGanzhi(ganzhiIdx: number, fromYear: number, toYear: nu
   const hits: ShuoHit[] = [];
   const a = Math.max(fromYear, CAL_MIN_YEAR);
   const b = Math.min(toYear, CAL_MAX_YEAR);
-  for (let y = a; y <= b; y += 1) {
+  for (const m of ANCIENT) {
+    const [start, days, year, month, leap] = m;
+    if (year < a || year > b) continue;
+    if (ganzhiIndexOfJdn(start) === ganzhiIdx) {
+      hits.push({ jdn: start, year, month, leap: !!leap, days });
+    }
+  }
+  const c = Math.max(a, rows[0][0]);
+  for (let y = c; y <= b; y += 1) {
     const months = lunarYearMonths(y);
     if (!months) continue;
     for (const month of months) {
+      if (y === rows[0][0] && month.source !== 'tpy') continue; // 古層部分已在上方計入
       if (ganzhiIndexOfJdn(month.start) === ganzhiIdx) {
         hits.push({ jdn: month.start, year: y, month: month.m, leap: month.leap, days: month.days });
       }
     }
   }
+  hits.sort((p, q) => p.jdn - q.jdn);
   return hits;
 }
 
