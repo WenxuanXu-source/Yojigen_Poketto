@@ -1,4 +1,21 @@
 import eraLists from '../data/era_lists.json';
+import zhEraTable from '../data/zh_eras.json';
+
+interface ZhEraTable {
+  min: number;
+  max: number;
+  note: string;
+  eras: string[];
+}
+
+const ZH_ERAS = zhEraTable as ZhEraTable;
+
+export const ZH_ERA_NOTE = ZH_ERAS.note;
+
+export function zhEraForYear(year: number): string | null {
+  if (year < ZH_ERAS.min || year > ZH_ERAS.max) return null;
+  return ZH_ERAS.eras[year - ZH_ERAS.min] || null;
+}
 
 export const DANGI_OFFSET = 2333;
 export const dangiYear = (astro: number): number => astro + DANGI_OFFSET;

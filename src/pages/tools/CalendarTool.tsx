@@ -26,7 +26,7 @@ import { loadEventsRange, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
-import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras } from '../../lib/eras';
+import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
 import type { CalSource } from '../../lib/shuorun';
 
 type Mode = 'date' | 'ganzhi' | 'year';
@@ -103,10 +103,12 @@ function EraComparison({ year, jdn }: { year: number; jdn?: number | null }) {
   const jpHits = japanEras(year);
   const vnHits = vietnamEras(year);
   const hijri = jdn == null ? null : hijriFromJdn(jdn);
+  const zhEra = zhEraForYear(year);
   return (
     <div className="shuorun-card shuorun-eras">
       <div className="shuorun-year__caption">紀元對照 · {astroYearLabel(year)}<small>{jdn != null ? '回曆為表曆推算 · ' : ''}佛曆＝西曆＋543 · 檀紀＝西曆＋2333</small></div>
       <dl className="shuorun-dl">
+        {zhEra ? <div><dt>中國</dt><dd><span className="shuorun-cn-era">{zhEra}</span></dd></div> : null}
         <div><dt>佛曆</dt><dd><em>{buddhistYear(year)}</em> 年</dd></div>
         {hijri ? (
           <div><dt>回曆</dt><dd><em>{hijri.y}</em> 年 {hijri.m} 月 {hijri.d} 日</dd></div>
@@ -284,10 +286,12 @@ export default function CalendarTool() {
   }, [astroYear, calKind, month, effectiveDay]);
 
   const lunar = useMemo(() => (jdn === null ? null : lunarFromJdn(jdn)), [jdn]);
+  const lunarEra = lunar ? zhEraForYear(lunar.year) : null;
 
   const qParsed = parseQueryYear(qYearText);
   const qAstro = qParsed === null ? null : qEra === 'bce' ? 1 - qParsed : qParsed;
   const yearGz = qAstro === null ? '' : ganzhiOfYear(qAstro);
+  const yearEra = qAstro === null ? null : zhEraForYear(qAstro);
   const yearMonths = useMemo(
     () => (qAstro === null || qAstro < CAL_MIN_YEAR || qAstro > CAL_MAX_YEAR ? null : lunarYearMonths(qAstro)),
     [qAstro],
@@ -438,8 +442,8 @@ export default function CalendarTool() {
                 <>
                   <article className="shuorun-card">
                     <div className="shuorun-card__head">
-                      <small>{astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''} · 中國曆 · {SRC_NOTE[lunar.source ?? 'tpy']}</small>
-                      <strong>{lunar.ganzhi}年（{lunar.zodiac}）{monthName(lunar.month, lunar.leap)}{lunarDayName(lunar.day)}</strong>
+                      <small>{astroYearLabel(lunar.year)} · 中國曆 · {SRC_NOTE[lunar.source ?? 'tpy']}</small>
+                      <strong>{lunarEra ? <span className="shuorun-era">{lunarEra}</span> : null}{lunar.ganzhi}年（{lunar.zodiac}）{monthName(lunar.month, lunar.leap)}{lunarDayName(lunar.day)}</strong>
                     </div>
                     <dl className="shuorun-dl">
                       <div><dt>儒略曆</dt><dd>{formatDate(julianDate)}</dd></div>
@@ -458,7 +462,7 @@ export default function CalendarTool() {
                   <EraComparison year={lunar.year} jdn={jdn} />
 
                   <div className="shuorun-card shuorun-year">
-                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}{lunar.eraLabel ? ` · ${lunar.eraLabel}` : ''}（{lunar.ganzhi}年）凡 {lunar.months.length} 月</div>
+                    <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(lunar.year)}{lunarEra ? <> · <span className="shuorun-era shuorun-era--caption">{lunarEra}</span></> : null}（{lunar.ganzhi}年）凡 {lunar.months.length} 月</div>
                     <MonthTable months={lunar.months} current={monthEntry} />
                   </div>
 
@@ -502,7 +506,7 @@ export default function CalendarTool() {
                   <input type="number" inputMode="numeric" min={1} max={qEra === 'bce' ? 9999 : CAL_MAX_YEAR} value={qYearText} onChange={(event) => setQYearText(event.target.value)} aria-label="按年查詢年份" />
                 </div>
               </label>
-              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}（${yearGz}年）`}</span>
+              <span className="shuorun-count">{qAstro === null ? '—' : `${astroYearLabel(qAstro)}${yearEra ? ` · ${yearEra}` : ''}（${yearGz}年）`}</span>
             </div>
             <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）與《資治通鑑》史事（前403–959）按年並列。範圍外僅列年表與史事。</p>
           </section>
@@ -511,7 +515,7 @@ export default function CalendarTool() {
             <div className="shuorun-main">
               {yearMonths ? (
                 <div className="shuorun-card shuorun-year">
-                  <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(qAstro!)}（{yearGz}年）凡 {yearMonths.length} 月<small>點月份列可跳至該月朔日</small></div>
+                  <div className="shuorun-year__caption">朔閏表 · {astroYearLabel(qAstro!)}{yearEra ? <> · <span className="shuorun-era shuorun-era--caption">{yearEra}</span></> : null}（{yearGz}年）凡 {yearMonths.length} 月<small>點月份列可跳至該月朔日</small></div>
                   <MonthTable months={yearMonths} onPick={(item) => openJdn(item.start)} />
                 </div>
               ) : (
@@ -589,6 +593,10 @@ export default function CalendarTool() {
       <aside className="tool-note">
         <strong>關於三國史記年表</strong>
         <p>《三國史記》卷二十九至三十一 年表（金富軾，1145）原文取自維基文庫（CC BY-SA 4.0），自西元前57年（新羅赫居世即位、漢五鳳元年）至936年，逐年並列中國、新羅、高句麗、百濟紀年。新羅五十六王、高句麗二十八王、百濟三十王依次表列（百濟末年扶餘豐在位一年，表未別列）；各欄文字照錄，百濟欄於亡國後所記後百濟等事亦依原文保留。干支依表逐年核校。《三國遺事》五卷已存本地語料，其記事上溯檀君，多屬神話紀年，未按年表列。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於中國年號</strong>
+        <p>{ZH_ERA_NOTE}年號自秦王政二十六年（前221）至清宣統三年（1911）逐年標於干支之前；秦漢以前十月為歲首，年號亦隨歲首換年。遼、金、西夏等並立政權未列。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於紀元對照</strong>

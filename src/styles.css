@@ -385,6 +385,9 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .shuorun-card__head { display: flex; flex-direction: column; gap: .3rem; padding: 1.1rem 1.3rem; border-bottom: 1px solid var(--line); background: var(--bg-2); }
 .shuorun-card__head small { color: var(--faint); font-size: .62rem; letter-spacing: .12em; }
 .shuorun-card__head strong { color: var(--strong); font-family: var(--font-kai); font-size: 1.4rem; font-weight: 400; }
+.shuorun-era { margin-right: .35em; color: var(--strong); font-family: var(--font-kai); font-size: 1.8rem; letter-spacing: .02em; }
+.shuorun-year__caption .shuorun-era { margin-right: .15em; color: var(--accent-2); font-size: 1rem; letter-spacing: .06em; }
+.shuorun-cn-era { color: var(--accent-2); font-family: var(--font-kai); font-size: .95rem; }
 .shuorun-dl { margin: 0; padding: .5rem 1.3rem .9rem; }
 .shuorun-dl > div { display: grid; grid-template-columns: 82px 1fr; gap: .6rem; padding: .42rem 0; border-bottom: 1px dashed var(--line); }
 .shuorun-dl > div:last-child { border-bottom: 0; }
@@ -598,6 +601,7 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
   .shuorun-field input[type="number"] { width: 88px; }
   .shuorun-card__head { padding: .9rem 1rem; }
   .shuorun-card__head strong { font-size: 1.18rem; }
+  .shuorun-card__head strong .shuorun-era { font-size: 1.5rem; }
   .shuorun-dl { padding: .4rem 1rem .8rem; }
   .shuorun-dl > div { grid-template-columns: 70px 1fr; }
   .shuorun-table th, .shuorun-table td { padding: .45rem .55rem; }
@@ -784,6 +788,8 @@ a.diming-county:hover { border-color: var(--line-strong); background: var(--acce
 .diming-county em { color: var(--faint); font-size: .56rem; font-style: normal; }
 .diming-jun-link { color: var(--accent-2); text-decoration: underline dotted; text-underline-offset: .2em; }
 .diming-jun-link:hover { color: var(--emphasis); }
+.diming-place-link { color: var(--accent-2); text-decoration: underline dotted; text-underline-offset: .18em; }
+.diming-place-link:hover { color: var(--emphasis); }
 .diming-quote { margin-top: .5rem; padding: .65rem .95rem; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2) 55%, transparent); }
 .diming-quote__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; color: var(--faint); font-size: .62rem; letter-spacing: .06em; }
 .diming-quote p { margin: .4rem 0 0; color: var(--text); font-size: .88rem; line-height: 2; text-align: justify; }

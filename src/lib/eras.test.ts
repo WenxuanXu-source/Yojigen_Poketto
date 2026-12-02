@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras } from './eras';
+import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, zhEraForYear } from './eras';
 import { jdnFromGregorian, jdnFromJulian } from './shuorun';
 
 describe('佛曆與檀紀', () => {
@@ -63,6 +63,29 @@ describe('日本年號', () => {
   it('範圍外與年號中斷期無結果', () => {
     expect(japanEras(644)).toEqual([]);
     expect(japanEras(660)).toEqual([]);
+  });
+});
+
+describe('中國年號', () => {
+  it('秦漢紀年與歲首', () => {
+    expect(zhEraForYear(-220)).toBe('秦始皇二十六年');
+    expect(zhEraForYear(-205)).toBe('漢高祖元年');
+    expect(zhEraForYear(-139)).toBe('漢武帝建元元年');
+    expect(zhEraForYear(-104)).toBe('漢武帝元封六年');
+  });
+
+  it('唐宋明清抽樣', () => {
+    expect(zhEraForYear(627)).toBe('唐太宗貞觀元年');
+    expect(zhEraForYear(755)).toBe('唐玄宗天寶十四載');
+    expect(zhEraForYear(1644)).toBe('明思宗崇禎十七年/清世祖順治元年');
+    expect(zhEraForYear(1911)).toBe('清宣統三年');
+  });
+
+  it('改元並列與範圍', () => {
+    expect(zhEraForYear(960)).toContain('宋太祖建隆元年');
+    expect(zhEraForYear(1912)).toBeNull();
+    expect(zhEraForYear(-221)).toBeNull();
+    expect(zhEraForYear(2201)).toBeNull();
   });
 });
 
