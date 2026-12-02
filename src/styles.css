@@ -711,6 +711,31 @@ a.renwu-rel-chip:hover { border-color: var(--line-strong); background: var(--acc
 .renwu-rel-chip em { color: var(--faint); font-family: var(--font-latin); font-size: .6rem; font-style: normal; }
 .renwu-rel-chip--ext { border-style: dashed; color: var(--muted); }
 .renwu-rel-note { margin: .7rem 0 0; color: var(--faint); font-size: .64rem; line-height: 1.8; }
+button.renwu-rel-chip { font-family: inherit; cursor: pointer; }
+button.renwu-rel-chip:hover { border-color: var(--line-strong); background: var(--accent-soft); color: var(--accent-2); }
+button.renwu-rel-chip.is-active { border-color: color-mix(in srgb, var(--emphasis) 55%, transparent); background: var(--emphasis-soft); color: var(--emphasis); }
+.renwu-co-panel { max-height: 30rem; overflow: auto; padding: .2rem 1rem .9rem; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2) 55%, transparent); }
+.renwu-co-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; padding: .55rem 0 .45rem; border-bottom: 1px dashed var(--line); background: var(--bg-2); }
+.renwu-co-head strong { color: var(--accent-2); font-size: .74rem; font-weight: 500; letter-spacing: .06em; }
+.renwu-co-head small { color: var(--faint); font-size: .62rem; }
+.renwu-co-head__link { margin-left: auto; color: var(--faint); font-size: .62rem; text-decoration: none; }
+.renwu-co-head__link:hover { color: var(--accent-2); }
+.renwu-co-head__close { padding: 0; border: 0; background: none; color: var(--faint); font-family: inherit; font-size: .62rem; cursor: pointer; }
+.renwu-co-head__close:hover { color: var(--emphasis); }
+.renwu-co-doc h5 { margin: .8rem 0 .2rem; color: var(--muted); font-size: .72rem; font-weight: 500; letter-spacing: .06em; }
+.renwu-co-chapter h6 { margin: .5rem 0 .1rem; color: var(--faint); font-size: .64rem; font-weight: 400; }
+.renwu-co-chapter .renwu-passage { margin: .35rem 0; font-size: .86rem; line-height: 1.95; }
+.renwu-tip { position: fixed; z-index: 90; width: 320px; max-width: calc(100vw - 16px); padding: .7rem .85rem .75rem; border: 1px solid var(--line-strong); background: var(--elevated); box-shadow: 0 14px 34px rgba(0, 0, 0, .34); pointer-events: none; }
+.renwu-tip.is-above { transform: translateY(-100%); }
+.renwu-tip__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; }
+.renwu-tip__head strong { color: var(--strong); font-family: var(--font-kai); font-size: 1.05rem; font-weight: 400; }
+.renwu-tip__head span { color: var(--faint); font-size: .6rem; letter-spacing: .08em; }
+.renwu-tip__alias { margin: .3rem 0 0; color: var(--muted); font-size: .66rem; line-height: 1.6; }
+.renwu-tip__meta { display: grid; gap: .12rem; margin: .45rem 0 0; }
+.renwu-tip__meta div { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); gap: .5rem; }
+.renwu-tip__meta dt { color: var(--faint); font-size: .64rem; }
+.renwu-tip__meta dd { margin: 0; color: var(--text); font-size: .66rem; line-height: 1.6; }
+.renwu-tip__intro { display: -webkit-box; overflow: hidden; margin: .5rem 0 0; color: var(--muted); font-size: .66rem; line-height: 1.65; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .renwu-uncertain { margin-top: 2rem; }
 .renwu-uncertain--person { padding-top: 1rem; border-top: 1px dashed var(--line); }
 .renwu-uncertain-note { margin: 0 0 .9rem; max-width: 64rem; color: var(--faint); font-size: .7rem; line-height: 1.9; }

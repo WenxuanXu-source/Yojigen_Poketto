@@ -119,7 +119,7 @@ export const tools: ToolDefinition[] = [
     id: 'renwu',
     name: '先秦兩漢歷史人物索引',
     english: 'Historical Figures Index',
-    description: '遍覽經傳、諸子與史書，人物、篇章、原文互證；同段共現者一鍵跳轉，同名異人分列。',
+    description: '遍覽經傳、諸子與史書，人物、篇章、原文互證；同段共現原文可覽，懸停見小傳，同名異人分列。',
     path: '/tools/renwu',
     category: '人文',
     icon: Users,

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import ToolShell from '../../components/ToolShell';
 import RenwuUncertainList from '../../components/RenwuUncertainList';
@@ -20,8 +21,23 @@ import {
   type RenwuMeta,
 } from '../../lib/renwu';
 
-const REL_GROUPS: Array<{ group: string; items: Array<{ type: RelType; label: string }> }> = [
-  {
+interface CoChapterHit {
+  ci: number;
+  title: string;
+  rows: Array<[string, number[]]>;
+}
+
+interface CoDocHit {
+  doc: RenwuDocMeta;
+  chapters: CoChapterHit[];
+}
+
+interface CoState {
+  status: 'loading' | 'ready' | 'error';
+  items: CoDocHit[];
+}
+
+const REL_GROUPS: Array<{ group: string; items: Array<{ type: RelType; label: string }> }> = [  {
     group: '親屬',
     items: [
       { type: 'f', label: '父' },
@@ -68,6 +84,129 @@ function RelChip({ entry }: { entry: RelEntry }) {
   return <span className="renwu-rel-chip">{inner}</span>;
 }
 
+const TIP_REL_LABELS: Array<[RelType, string]> = [
+  ['f', '父'],
+  ['m', '母'],
+  ['sp', '配偶'],
+  ['c', '子女'],
+  ['sib', '兄弟'],
+  ['g', '祖孫'],
+  ['t', '師'],
+  ['st', '門人'],
+  ['lord', '所事'],
+  ['sub', '所屬'],
+];
+
+function PersonHoverLink({
+  id,
+  term,
+  byId,
+}: {
+  id: number;
+  term: string;
+  byId: Map<number, PersonRow>;
+}) {
+  const row = byId.get(id);
+  const [tip, setTip] = useState<{ top: number; left: number; above: boolean } | null>(null);
+  const [detail, setDetail] = useState<PersonDetail | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!tip) return;
+    const hide = () => setTip(null);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [tip]);
+
+  if (!row) return <span className="renwu-person-link">{term}</span>;
+
+  const show = (element: HTMLElement) => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const rect = element.getBoundingClientRect();
+      const width = Math.min(320, window.innerWidth - 16);
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+      const above = rect.top > 280;
+      setTip({ top: above ? rect.top - 10 : rect.bottom + 10, left, above });
+      if (!detail) {
+        loadRenwuPerson(id).then(setDetail).catch(() => undefined);
+      }
+    }, 150);
+  };
+
+  const hide = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+    setTip(null);
+  };
+
+  const aliases = row[2] ? row[2].split('|').filter(Boolean) : [];
+  const life = formatLife(row[7], row[8]);
+  const identity = [...new Set(
+    [...(row[10] || '').split('|'), ...(row[9] || '').split('|')].filter(Boolean),
+  )].join('、');
+  const relParts: string[] = [];
+  if (detail?.rel) {
+    for (const [type, label] of TIP_REL_LABELS) {
+      const entries = detail.rel[type];
+      if (!entries?.length) continue;
+      const names = entries.slice(0, 3).map((entry) => entry[1]);
+      const more = entries.length > 3 ? '…' : '';
+      relParts.push(`${label}${names.join('、')}${more}`);
+    }
+  }
+  const intro = row[12];
+
+  return (
+    <>
+      <Link
+        className="renwu-person-link"
+        to={`/tools/renwu/p/${id}`}
+        onMouseEnter={(event) => show(event.currentTarget)}
+        onMouseLeave={hide}
+        onFocus={(event) => show(event.currentTarget)}
+        onBlur={hide}
+      >
+        {term}
+      </Link>
+      {tip && createPortal(
+        <div
+          className={`renwu-tip${tip.above ? ' is-above' : ''}`}
+          style={{ top: tip.top, left: tip.left }}
+          role="tooltip"
+        >
+          <div className="renwu-tip__head">
+            <strong>{row[1]}</strong>
+            <span>{row[3]}</span>
+          </div>
+          {aliases.length > 0 && (
+            <p className="renwu-tip__alias">別名：{aliases.join('、')}</p>
+          )}
+          <dl className="renwu-tip__meta">
+            <div><dt>生卒</dt><dd>{life || '未詳'}</dd></div>
+            <div><dt>身份</dt><dd>{identity || '未詳'}</dd></div>
+            {relParts.length > 0 ? (
+              <div><dt>關係</dt><dd>{relParts.join('；')}</dd></div>
+            ) : detail ? (
+              <div><dt>關係</dt><dd>暫無</dd></div>
+            ) : null}
+          </dl>
+          {intro && <p className="renwu-tip__intro">{intro}</p>}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 function PassageText({
   text,
   present,
@@ -110,7 +249,7 @@ function PassageText({
           hit.id === selfId ? (
             <mark className="renwu-self" key={key++}>{hit.term}</mark>
           ) : (
-            <Link className="renwu-person-link" to={`/tools/renwu/p/${hit.id}`} key={key++}>{hit.term}</Link>
+            <PersonHoverLink id={hit.id} term={hit.term} byId={byId} key={key++} />
           ),
         );
         i += hit.term.length;
@@ -209,11 +348,15 @@ export default function RenwuPerson() {
   const [meta, setMeta] = useState<RenwuMeta | null>(null);
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [error, setError] = useState('');
+  const [coSel, setCoSel] = useState<{ id: number; name: string } | null>(null);
+  const [coState, setCoState] = useState<CoState | null>(null);
 
   useEffect(() => {
     let live = true;
     setDetail(null);
     setError('');
+    setCoSel(null);
+    setCoState(null);
     Promise.all([loadRenwuPerson(pid), loadRenwuMeta(), loadRenwuPersons()])
       .then(([personData, metaData, personRows]) => {
         if (!live) return;
@@ -267,7 +410,51 @@ export default function RenwuPerson() {
       .filter((group) => group.items.length);
   }, [detail]);
 
+  useEffect(() => {
+    if (!coSel || !detail || !meta) {
+      setCoState(null);
+      return;
+    }
+    let live = true;
+    setCoState({ status: 'loading', items: [] });
+    (async () => {
+      const gathered: CoDocHit[] = [];
+      try {
+        for (const [docId, chapterMap] of Object.entries(detail.r)) {
+          const doc = meta.docs.find((item) => item.id === docId);
+          if (!doc) continue;
+          const idxs = Object.keys(chapterMap).map(Number).sort((a, b) => a - b);
+          const payloads = await Promise.all(
+            idxs.map((ci) => loadRenwuChapter(docId, ci).then((payload) => [ci, payload] as const)),
+          );
+          if (!live) return;
+          const chapters: CoChapterHit[] = [];
+          for (const [ci, payload] of payloads) {
+            const hitRows = payload.p.filter(([, ids]) => ids.includes(pid) && ids.includes(coSel.id));
+            if (hitRows.length) chapters.push({ ci, title: payload.t, rows: hitRows });
+          }
+          if (chapters.length) {
+            gathered.push({ doc, chapters });
+            setCoState({ status: 'loading', items: [...gathered] });
+          }
+        }
+        if (live) setCoState({ status: 'ready', items: gathered });
+      } catch {
+        if (live) setCoState({ status: 'error', items: gathered });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [coSel, detail, meta, pid]);
+
   const firstDocId = groups[0]?.docs[0]?.doc.id;
+  const coTotal = coState
+    ? coState.items.reduce(
+        (sum, item) => sum + item.chapters.reduce((inner, chapter) => inner + chapter.rows.length, 0),
+        0,
+      )
+    : 0;
   const life = detail ? formatLife(detail.b, detail.d) : '';
 
   return (
@@ -337,16 +524,61 @@ export default function RenwuPerson() {
                       <span className="renwu-rel-key">共見</span>
                       <div className="renwu-rel-list">
                         {detail.co?.map(([coId, coName, coCount]) => (
-                          <Link className="renwu-rel-chip" to={`/tools/renwu/p/${coId}`} key={coId}>
+                          <button
+                            type="button"
+                            className={`renwu-rel-chip${coSel?.id === coId ? ' is-active' : ''}`}
+                            onClick={() => {
+                              const next = coSel?.id === coId ? null : { id: coId, name: coName };
+                              setCoSel(next);
+                              setCoState(null);
+                            }}
+                            key={coId}
+                          >
                             {coName}<em>×{coCount}</em>
-                          </Link>
+                          </button>
                         ))}
                       </div>
                     </div>
                   </div>
+                  {coSel && (
+                    <div className="renwu-co-panel">
+                      <div className="renwu-co-head">
+                        <strong>與{coSel.name}同段</strong>
+                        <small>
+                          {coState?.status === 'error'
+                            ? '原文載入失敗'
+                            : coState?.status === 'ready'
+                              ? `共 ${coTotal} 段`
+                              : `檢索中…已得 ${coTotal} 段`}
+                        </small>
+                        <Link className="renwu-co-head__link" to={`/tools/renwu/p/${coSel.id}`}>
+                          前往{coSel.name}條目 ↗
+                        </Link>
+                        <button type="button" className="renwu-co-head__close" onClick={() => setCoSel(null)}>收起</button>
+                      </div>
+                      {coState?.items.map(({ doc, chapters }) => (
+                        <div className="renwu-co-doc" key={doc.id}>
+                          <h5>{doc.name}</h5>
+                          {chapters.map((chapter) => (
+                            <div className="renwu-co-chapter" key={chapter.ci}>
+                              <h6>{chapter.title || `第 ${chapter.ci + 1} 章`}</h6>
+                              {chapter.rows.map(([text, ids], index) => (
+                                <p className="renwu-passage" key={index}>
+                                  <PassageText text={text} present={ids} selfId={pid} byId={byId} />
+                                </p>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                      {coState?.status === 'ready' && !coState.items.length && (
+                        <p className="empty-state">兩者暫未見同段原文。</p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
-              <p className="renwu-rel-note">關係合併維基數據聲明（無次數者）與原文句式抽取（之子／之弟／之父／相／事／傅等，×N 為見證次數）；同段共現只列 2 次以上；未立條目者連結至維基百科或 Wikidata。</p>
+              <p className="renwu-rel-note">關係合併維基數據聲明（無次數者）與原文句式抽取（之子／之弟／之父／相／事／傅等，×N 為見證次數）；同段共現只列 2 次以上，點擊人物可覽兩人同段原文；未立條目者連結至維基百科或 Wikidata。</p>
             </section>
           )}
 
@@ -384,7 +616,7 @@ export default function RenwuPerson() {
 
           <details className="renwu-notice">
             <summary>閱讀說明</summary>
-            <p>每段原文只敘一事；文中有底線者為同段提到的其他人物，點擊可跳至其條目；著色者即本條目。原文錄自維基文庫整理本（CC BY-SA 4.0），異體字僅於匹配時歸一，顯示仍從原文。</p>
+            <p>每段原文只敘一事；文中有底線者為同段提到的其他人物，點擊可跳至其條目，懸停可預覽其小傳；著色者即本條目。原文錄自維基文庫整理本（CC BY-SA 4.0），異體字僅於匹配時歸一，顯示仍從原文。</p>
             <p>生卒年、職業與親屬補充自 Wikidata（CC0 1.0）；同名異人依時代、國別與篇章共現區分；若有不確，寧闕毋濫。末「存疑」欄所列原文，稱謂未能遽定，僅存目以備覆核。引用前請覆核原書。</p>
           </details>
         </>
