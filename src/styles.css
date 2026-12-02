@@ -427,12 +427,12 @@ html[data-theme="light"] .markdown-input-pane textarea { background: #1c1a18; co
 .chunqiu-text { max-height: 22rem; overflow: auto; padding-right: .3rem; }
 .chunqiu-text p { margin: 0 0 .5em; color: var(--text); font-family: var(--font-kai); font-size: .8rem; line-height: 1.9; }
 .chunqiu-text p:last-child { margin-bottom: 0; }
-.changbian-card .shuorun-year__caption small { display: block; margin-top: .3rem; color: var(--faint); font-size: .62rem; letter-spacing: .06em; }
-.changbian-note { margin: .7rem 1.1rem; padding: .45rem .7rem; border-left: 2px solid var(--accent-2); background: var(--bg-2); color: var(--muted); font-size: .76rem; line-height: 1.8; }
-.changbian-gap { margin: 0; padding: 1rem 1.1rem; }
-.changbian-vol summary { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
-.changbian-vol summary small { color: var(--faint); font-family: var(--font-latin); font-size: .62rem; letter-spacing: .06em; }
-.changbian-vol .chunqiu-text p { text-indent: 2em; }
+.annals-card .shuorun-year__caption small { display: block; margin-top: .3rem; color: var(--faint); font-size: .62rem; letter-spacing: .06em; }
+.annals-note { margin: .7rem 1.1rem; padding: .45rem .7rem; border-left: 2px solid var(--accent-2); background: var(--bg-2); color: var(--muted); font-size: .76rem; line-height: 1.8; }
+.annals-gap { margin: 0; padding: 1rem 1.1rem; }
+.annals-vol summary { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.annals-vol summary small { color: var(--faint); font-family: var(--font-latin); font-size: .62rem; letter-spacing: .06em; }
+.annals-vol .chunqiu-text p { text-indent: 2em; }
 .chunqiu-card .shuorun-hint { margin: 0; padding: .6rem 1.1rem; }
 .shuorun-outside { padding: 1.4rem 1.3rem; }
 .shuorun-outside strong { display: block; margin-bottom: .5rem; color: var(--strong); font-family: var(--font-kai); font-size: 1.1rem; font-weight: 400; }

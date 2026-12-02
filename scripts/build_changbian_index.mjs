@@ -79,7 +79,7 @@ if (fs.existsSync(SKCHAR_LUA)) {
         ? (pick(parts.slice(1).join('--')) ?? (head.length === 1 && /\p{Script=Han}/u.test(head[0]) ? head[0] : null))
         : null;
     }
-    if (ch && [...ch].length === 1) SKCHAR.set(m[1], ch);
+    if (ch && [...ch].length === 1 && /\p{Script=Han}/u.test(ch) && !/[\u2FF0-\u2FFB\u31EF]/.test(ch)) SKCHAR.set(m[1], ch);
   }
 }
 

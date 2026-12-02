@@ -26,7 +26,8 @@ import { loadEventsRange, type ZztjEvent, type ZztjMeta } from '../../lib/zztj';
 import { annalsForYear, qinchuForMonth, type AnnalsYear } from '../../lib/nianbiao';
 import { samgukForYear } from '../../lib/samguk';
 import { CHUNQIU_MAX, CHUNQIU_MIN, chunqiuForYear, chunqiuYearLabel, loadChunqiu, type ChunqiuYear } from '../../lib/chunqiu';
-import { CHANGBIAN_MAX, CHANGBIAN_MIN, loadChangbianMeta, loadChangbianYear, type ChangbianMeta, type ChangbianYear } from '../../lib/changbian';
+import { CHANGBIAN_MAX, CHANGBIAN_MIN, loadChangbianMeta, loadChangbianYear } from '../../lib/changbian';
+import { YAOLU_MAX, YAOLU_MIN, loadYaoluMeta, loadYaoluYear } from '../../lib/yaolu';
 import { buddhistYear, dangiYear, eraLabel, hijriFromJdn, japanEras, vietnamEras, ZH_ERA_NOTE, zhEraForYear } from '../../lib/eras';
 import { searchYearNames, type YearNameHit } from '../../lib/yearNames';
 import type { CalSource } from '../../lib/shuorun';
@@ -183,20 +184,87 @@ function SamgukCard({ samguk }: { samguk: SamgukData }) {
   );
 }
 
-type ChangbianStatus = 'idle' | 'loading' | 'ready' | 'error';
+type SeriesStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-function ChangbianCard({ year, era, data, meta, status }: { year: number; era: string | null; data: ChangbianYear | null; meta: ChangbianMeta | null; status: ChangbianStatus }) {
+interface SeriesMeta {
+  empty: number[];
+  gaps: { from: number; to: number; text: string }[];
+}
+
+interface SeriesYear {
+  y: number;
+  e: string;
+  n: string;
+  s: { v: number; e: string; a: string[] }[];
+}
+
+interface SeriesLabels {
+  loading: string;
+  error: string;
+  gap: string;
+  empty: string;
+}
+
+function useAnnals(
+  year: number | null,
+  min: number,
+  max: number,
+  loadMeta: () => Promise<SeriesMeta>,
+  loadYear: (y: number) => Promise<SeriesYear | null>,
+) {
+  const [state, setState] = useState<{ status: SeriesStatus; meta: SeriesMeta | null; data: SeriesYear | null }>({
+    status: 'idle',
+    meta: null,
+    data: null,
+  });
+  useEffect(() => {
+    if (year === null || year < min || year > max) {
+      setState({ status: 'idle', meta: null, data: null });
+      return;
+    }
+    let cancelled = false;
+    setState((current) => ({ status: 'loading', meta: current.meta, data: null }));
+    loadMeta()
+      .then(async (meta) => {
+        if (cancelled) return;
+        setState({ status: 'loading', meta, data: null });
+        if (meta.empty.includes(year)) {
+          setState({ status: 'ready', meta, data: null });
+          return;
+        }
+        const rec = await loadYear(year);
+        if (cancelled) return;
+        setState({ status: 'ready', meta, data: rec });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ status: 'error', meta: null, data: null });
+      });
+    return () => { cancelled = true; };
+  }, [year, min, max, loadMeta, loadYear]);
+  return state;
+}
+
+function AnnalsSeriesCard({ title, subtitle, year, era, data, meta, status, labels }: {
+  title: string;
+  subtitle: string;
+  year: number;
+  era: string | null;
+  data: SeriesYear | null;
+  meta: SeriesMeta | null;
+  status: SeriesStatus;
+  labels: SeriesLabels;
+}) {
   const gap = meta?.gaps.find((item) => year >= item.from && year <= item.to) ?? null;
   return (
-    <div className="shuorun-card shuorun-annals changbian-card">
-      <div className="shuorun-year__caption">續資治通鑑長編 · {era ?? astroYearLabel(year)}<small>宋李燾撰 · 四庫全書本 · 原文照錄</small></div>
-      {status === 'loading' ? <p className="shuorun-hint changbian-gap">長編此年文字載入中…</p> : null}
-      {status === 'error' ? <p className="shuorun-hint changbian-gap">長編資料載入失敗，請稍後再試。</p> : null}
+    <div className="shuorun-card shuorun-annals annals-card">
+      <div className="shuorun-year__caption">{title} · {era ?? astroYearLabel(year)}<small>{subtitle}</small></div>
+      {status === 'loading' ? <p className="shuorun-hint annals-gap">{labels.loading}</p> : null}
+      {status === 'error' ? <p className="shuorun-hint annals-gap">{labels.error}</p> : null}
       {status === 'ready' && data ? (
         <>
-          {data.n ? <p className="changbian-note">{data.n}</p> : null}
+          {data.n ? <p className="annals-note">{data.n}</p> : null}
           {data.s.map((seg) => (
-            <details className="chunqiu-block changbian-vol" key={`${seg.v}-${seg.e}`} open>
+            <details className="chunqiu-block annals-vol" key={`${seg.v}-${seg.e}`} open>
               <summary>卷{seg.v} · {seg.e}<small>{seg.a.length} 行</small></summary>
               <ChunqiuText text={seg.a.join('\n')} />
             </details>
@@ -204,11 +272,25 @@ function ChangbianCard({ year, era, data, meta, status }: { year: number; era: s
         </>
       ) : null}
       {status === 'ready' && !data ? (
-        <p className="shuorun-hint changbian-gap">{gap ? `此年長編原闕（${gap.text}）。` : '此年長編無存。'}</p>
+        <p className="shuorun-hint annals-gap">{gap ? `${labels.gap}（${gap.text}）。` : labels.empty}</p>
       ) : null}
     </div>
   );
 }
+
+const CHANGBIAN_LABELS: SeriesLabels = {
+  loading: '長編此年文字載入中…',
+  error: '長編資料載入失敗，請稍後再試。',
+  gap: '此年長編原闕',
+  empty: '此年長編無存。',
+};
+
+const YAOLU_LABELS: SeriesLabels = {
+  loading: '要錄此年文字載入中…',
+  error: '要錄資料載入失敗，請稍後再試。',
+  gap: '此年要錄原闕',
+  empty: '此年要錄無存。',
+};
 
 function ChunqiuText({ text }: { text: string }) {
   return (
@@ -339,9 +421,6 @@ export default function CalendarTool() {
   const [events, setEvents] = useState<EventState>({ status: 'idle', events: [], meta: null });
   const [retryTick, setRetryTick] = useState(0);
   const [chunqiu, setChunqiu] = useState<ChunqiuYear | null>(null);
-  const [changbian, setChangbian] = useState<ChangbianYear | null>(null);
-  const [changbianMeta, setChangbianMeta] = useState<ChangbianMeta | null>(null);
-  const [changbianStatus, setChangbianStatus] = useState<ChangbianStatus>('idle');
   const [nameQuery, setNameQuery] = useState(INITIAL_YEAR_QUERY.query);
   const [nameHits, setNameHits] = useState<YearNameHit[]>(INITIAL_YEAR_QUERY.hits);
   const [nameNote, setNameNote] = useState(INITIAL_YEAR_QUERY.note);
@@ -370,6 +449,8 @@ export default function CalendarTool() {
   );
   const yearAnnals = qAstro === null ? null : annalsForYear(qAstro);
   const yearSamguk = qAstro === null ? null : samgukForYear(qAstro);
+  const changbian = useAnnals(mode === 'year' ? qAstro : null, CHANGBIAN_MIN, CHANGBIAN_MAX, loadChangbianMeta, loadChangbianYear);
+  const yaolu = useAnnals(mode === 'year' ? qAstro : null, YAOLU_MIN, YAOLU_MAX, loadYaoluMeta, loadYaoluYear);
 
   const qWindow = useMemo(() => {
     if (qAstro === null) return null;
@@ -422,34 +503,6 @@ export default function CalendarTool() {
       })
       .catch(() => {
         if (!cancelled) setChunqiu(null);
-      });
-    return () => { cancelled = true; };
-  }, [mode, qAstro]);
-
-  useEffect(() => {
-    if (mode !== 'year' || qAstro === null || qAstro < CHANGBIAN_MIN || qAstro > CHANGBIAN_MAX) {
-      setChangbian(null);
-      setChangbianStatus('idle');
-      return;
-    }
-    let cancelled = false;
-    setChangbian(null);
-    setChangbianStatus('loading');
-    loadChangbianMeta()
-      .then(async (meta) => {
-        if (cancelled) return;
-        setChangbianMeta(meta);
-        if (meta.empty.includes(qAstro)) {
-          setChangbianStatus('ready');
-          return;
-        }
-        const rec = await loadChangbianYear(qAstro);
-        if (cancelled) return;
-        setChangbian(rec);
-        setChangbianStatus('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setChangbianStatus('error');
       });
     return () => { cancelled = true; };
   }, [mode, qAstro]);
@@ -651,7 +704,7 @@ export default function CalendarTool() {
                 </div>
               ) : null}
             </div>
-            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）、《資治通鑑》史事（前403–959）與《續資治通鑑長編》（960–1100，闕卷闕年依原書注明）按年並列。範圍外僅列年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
+            <p className="shuorun-hint">按年查詢：朔閏表收錄前221年至2200年，整年諸月依序表列，點月份列可跳至該月朔日；《春秋》經傳（前722–前464）、《史記》年表（前841–前207）、《三國史記》年表（前57–936）、《資治通鑑》史事（前403–959）與《續資治通鑑長編》（960–1100，闕卷闕年依原書注明）與《建炎以來繫年要錄》（1127–1162）按年並列。範圍外僅列年表與史事。年號可祇書年號（貞觀）或年號紀年（貞觀元年）；王年按《春秋》魯國十二公，如魯昭公元年。</p>
           </section>
 
           <section className="shuorun-result">
@@ -672,8 +725,11 @@ export default function CalendarTool() {
               {chunqiu ? <ChunqiuCard rec={chunqiu} /> : null}
               {yearAnnals ? <AnnalsCard annals={yearAnnals} /> : null}
               {yearSamguk ? <SamgukCard samguk={yearSamguk} /> : null}
-              {qAstro !== null && qAstro >= CHANGBIAN_MIN && qAstro <= CHANGBIAN_MAX && changbianStatus !== 'idle' ? (
-                <ChangbianCard year={qAstro} era={yearEra} data={changbian} meta={changbianMeta} status={changbianStatus} />
+              {qAstro !== null && changbian.status !== 'idle' ? (
+                <AnnalsSeriesCard title="續資治通鑑長編" subtitle="宋李燾撰 · 四庫全書本 · 原文照錄" year={qAstro} era={yearEra} data={changbian.data} meta={changbian.meta} status={changbian.status} labels={CHANGBIAN_LABELS} />
+              ) : null}
+              {qAstro !== null && yaolu.status !== 'idle' ? (
+                <AnnalsSeriesCard title="建炎以來繫年要錄" subtitle="宋李心傳撰 · 四庫全書本 · 原文照錄" year={qAstro} era={yearEra} data={yaolu.data} meta={yaolu.meta} status={yaolu.status} labels={YAOLU_LABELS} />
               ) : null}
             </div>
 
@@ -743,6 +799,10 @@ export default function CalendarTool() {
       <aside className="tool-note">
         <strong>關於續資治通鑑長編</strong>
         <p>《續資治通鑑長編》五百二十卷（宋李燾撰）記事自建隆元年（960）至元符三年（1100），原文取自維基文庫四庫全書本（卷一、卷二十五及八十八卷兼用加標點轉錄本，CC BY-SA 4.0）。今存五百一十四卷，卷一百四十一、一百八十、三百二、三百五十九、三百六十六、三百八十三原缺；卷二百十、四百八十五注原本並闕（治平四年四月至熙寧三年三月、元祐八年七月至紹聖四年三月），故熙寧元年、二年及紹聖元年至三年無文。徽宗朝（1101–1127）不在此本。四庫本罕用字依維基文庫 SKchar 表轉錄，無對應者作「□」；文中夾注以小字原樣並列。</p>
+      </aside>
+      <aside className="tool-note">
+        <strong>關於建炎以來繫年要錄</strong>
+        <p>《建炎以來繫年要錄》二百卷（宋李心傳撰）記事自建炎元年（1127）至紹興三十二年（1162）高宗禪位，原文取自維基文庫四庫全書本（卷一至卷一六五兼用加標點轉錄本；卷二百標點本僅存一行，據四庫本，CC BY-SA 4.0）。全書二百卷俱存，按年無闕。卷一百三十九原題「紹興十有三年」，據卷首歲次辛酉及前後卷次正為紹興十一年，逕改。四庫本罕用字依維基文庫 SKchar、SKchar2 表轉為通用字或異體字，無對應者作「□」；卷二百末金人地名考證及寶祐刊記不屬編年正文，未錄。</p>
       </aside>
       <aside className="tool-note">
         <strong>關於中國年號</strong>
